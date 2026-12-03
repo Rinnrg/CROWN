@@ -1,0 +1,303 @@
+[
+[
+1.0,
+"1.Pembukaan Rekening Tabungan dan Giro / Account Opening CASA",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+2.0,
+"2.Kartu Kredit / Credit Card",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+3.0,
+"3.Kredit Tanpa Agunan / Unsecured Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+4.0,
+"4.Kredit Kepemilikan Rumah / Mortgage",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+5.0,
+"5.Kredit Kepemilikan Rumah Karyawan  / Staff Housing Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+6.0,
+"6.Kredit Kendaraan Karyawan dan COP / CAR Staff Loan and COP",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+7.0,
+"7.Kredit Cerukan Personal / Personal Overdraft Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+8.0,
+"8.Kredit Cerukan Smart Money / Smart Money Overdraft Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+9.0,
+"9.Kredit Cerukan Investment Link / Investment Link Overdraft Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+10.0,
+"10.Kredit Sundry Karyawan / Staff Sundry Loan",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+11.0,
+"11.Transaksi Reksadana / Mutual Fund Transaction",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+12.0,
+"12.Transaksi Obligasi / Bond Transaction",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+13.0,
+"13.Transaksi Structured Product / Structured Product Transaction",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+14.0,
+"14.Profil Risiko dan Tujuan Investasi / Risk Profile Questionnaire (RPQ) and Goal Planner Report (GPR)",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+15.0,
+"15.Surat Referal Asuransi / Insurance Referral Form",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+16.0,
+"16.Transaksi Deposito / Time Deposit Transaction",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+17.0,
+"17.Surat Indemnity / Indemnity Letter",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+18.0,
+"18.Restrukturisasi Pinjaman / Collection Restructuring",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+19.0,
+"19.File Keluhan Nasabah / Complaint File",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+20.0,
+"20.Slip Transaksi / Transaction Voucher (Teller VCAR)",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+21.0,
+"21.Permintaan Potongan Pajak / Tax Statement Request",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+22.0,
+"22.Layanan Rekening Kredit / Loan Account Services (Underwriting)",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+23.0,
+"23.Surat Regulator, Lembaga Pemerintah, Penegakan Hukum / Regulator, Government bodies, Law Enforcement Letter",
+"A / B",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+24.0,
+"24.Permintaan Perubahan (Nasabah melalui Contact Center) / Update Request Customer trough Contact Center)",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+25.0,
+"25.Tanda Terima Surat / Airway Bill ",
+"B",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+26.0,
+"26.Collection Agensi / Collection Agency",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+27.0,
+"27.Data Nasabah Collection / Collection Record Data Customer",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+28.0,
+"28.Dokumen Penyelengaraan Product /Product Lifecyle document",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+29.0,
+"29.Dokumen verifikasi / Verification Document (UWS)",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+30.0,
+"30.Faktur Tagihan / Invoice",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+31.0,
+"31.File Pelaporan / Reporting File",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+32.0,
+"32.Kepemilikan Safe Deposit Box (SDB) / Safe Deposit Box (SDB) Account",
+"C",
+"Individual / No.CIF",
+"Customer Number (CIF) ; Nama Nasabah ; Tanggal Dokumen ; Original/Copy"
+],
+[
+33.0,
+"33.Manifest Kartu / Card Manifest",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+34.0,
+"34.Pemasaran dan Promosi / Marketing and Promotion",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+35.0,
+"35.Pemulihan Pinjaman / Collection Recovery",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+36.0,
+"36.Penyangkalan / Chargeback and dispute",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+37.0,
+"37.Perjanjian Pihak ke-3 / Third Party Agreement",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+38.0,
+"38.Permintaan Layanan / Service Request",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+39.0,
+"39.Slip Transaksi / Transaction Voucher (Collection)",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+40.0,
+"40.Slip Transaksi / Transaction Voucher (Contact Center)",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+41.0,
+"41.Surat dan Pemberitahuan  / Letter and Notification (Regulatory Driven)",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+42.0,
+"42.CIB (Corporate Institutional Banking)",
+"C",
+"Bulk / No.Box-Awal",
+"Exisiting Box Number ; Origin Departement/Unit ; Document bundle Period"
+],
+[
+43.0,
+"43. Out of Sorting Scope - [Review to Destroy]",
+"D",
+"Bulk / No.Box-Awal",
+"1.Out of Sorting Scope - [Review to Destroy]"
+]
+]

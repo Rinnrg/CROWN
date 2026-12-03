@@ -1,0 +1,330 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { loadConfig, UPLOAD_DIR, type ScanConfig } from "./config";
+import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type Level } from "./engine";
+import { ExcelBusy, MacExcelBackend } from "./excel-mac";
+import { MemoryBackend } from "./memory";
+import { pairedCount } from "./pairing";
+import { Wizard } from "./wizard";
+
+export interface Msg {
+  id: number;
+  t: string;
+  level: Level;
+  msg: string;
+}
+
+export interface TableRow {
+  row: number;
+  no: string;
+  folder: string;
+  boxLama: string;
+  box: string;
+  kategori: string;
+  cif: string;
+  nama: string;
+  tanggal: string;
+  oriCopy: string;
+  label: string;
+}
+
+export class Session {
+  cfg: ScanConfig = loadConfig();
+  readonly kind: "excel-mac" | "demo";
+  backend: Backend;
+  wizard!: Wizard;
+  cats: Record<number, CategoryInfo> = defaultCategories();
+  msgs: Msg[] = [];
+  mid = 0;
+  filePath = "";
+  origName = "";
+  lastUpload = ""; // nama berkas upload terakhir (untuk dicocokkan di Excel)
+  operator = "";
+  dataVersion = 0;
+  phoneSeen = 0;
+  private cache: { v: number; rows: TableRow[] } | null = null;
+  private chain: Promise<unknown> = Promise.resolve();
+
+  constructor() {
+    const want = process.env.SCAN_BACKEND;
+    this.kind = want === "demo" || (want !== "mac" && process.platform !== "darwin") ? "demo" : "excel-mac";
+    this.backend = this.kind === "demo" ? new MemoryBackend() : new MacExcelBackend(this.cfg);
+    this.newWizard();
+    if (this.kind === "demo") this.say("info", "MODE DEMO: tanpa Excel (data hanya di memori). Untuk menulis ke Excel, jalankan di Mac.");
+  }
+
+  private newWizard() {
+    this.wizard = new Wizard(
+      this.backend,
+      this.cfg,
+      () => this.cats,
+      (l, m) => this.say(l, m),
+      () => this.bump(),
+      (l) => this.recentBoxes(l),
+    );
+    this.wizard.operator = this.operator;
+  }
+
+  private bump() {
+    this.dataVersion += 1;
+    this.cache = null;
+  }
+
+  say = (level: Level, msg: string) => {
+    this.mid += 1;
+    this.msgs.push({ id: this.mid, t: new Date().toTimeString().slice(0, 8), level, msg });
+    if (this.msgs.length > 300) this.msgs.shift();
+    console.log(`[${level.toUpperCase().padEnd(4)}] ${msg}`);
+  };
+
+  /** Antrian: hanya satu operasi Excel pada satu waktu. */
+  run<T>(fn: () => Promise<T>): Promise<T> {
+    const r = this.chain.then(fn);
+    this.chain = r.then(
+      () => undefined,
+      () => undefined,
+    );
+    return r;
+  }
+
+  private mac() {
+    return this.backend as MacExcelBackend;
+  }
+
+  // ---------- koneksi / upload ----------
+  async connect(name?: string) {
+    if (this.kind === "demo") {
+      (this.backend as MemoryBackend).reset(name || "demo.xlsb");
+      this.origName = "demo.xlsb";
+      this.afterOpen();
+      this.say("ok", "Terhubung ke workbook DEMO.");
+      return;
+    }
+    const names = await this.mac().listWorkbooks();
+    if (!names.length) throw new ExcelBusy("Tidak ada workbook terbuka di Excel. Buka file .xlsb dulu atau upload lewat halaman ini.");
+    const pick =
+      name ||
+      (this.lastUpload && names.find((n) => n === this.lastUpload)) ||
+      names.find((n) => n.toLowerCase().includes(this.cfg.workbookMatch.toLowerCase())) ||
+      names[0];
+    await this.mac().attach(pick);
+    this.filePath = (await this.mac().fullPath()) || "";
+    this.origName = path.basename(this.filePath) || pick;
+    await this.afterOpen();
+    this.say("ok", `Terhubung ke '${pick}'.`);
+  }
+
+  private async afterOpen() {
+    this.cats = await this.backend.categories();
+    this.newWizard();
+    this.bump();
+  }
+
+  /** Mulai dari No. 1: kosongkan baris contoh, HANYA jika itu satu-satunya baris yang terisi. */
+  async startFresh() {
+    const xl = this.backend;
+    const start = this.cfg.startRow;
+    const vals = (await xl.colValues("C", start, await xl.lastRow())).map(norm);
+    const filled = vals.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+    if (!filled.length) return this.say("ok", "Template masih kosong, mulai dari No. 1.");
+    if (filled.length === 1 && filled[0] === 0) {
+      for (const col of "ACDFJ") {
+        const addr = `${col}${start}`;
+        if (!(await xl.formula(addr)).startsWith("=")) await xl.setFormula(addr, "");
+      }
+      this.bump();
+      return this.say("ok", `Baris contoh (baris ${start}) dikosongkan, mulai dari No. 1.`);
+    }
+    this.say("warn", `File sudah berisi ${filled.length} baris data; TIDAK dikosongkan, dilanjutkan dari baris kosong berikutnya.`);
+  }
+
+  async receiveUpload(name: string, body: ReadableStream<Uint8Array>, fresh: boolean) {
+    const ext = path.extname(name).toLowerCase();
+    if (![".xlsb", ".xlsx", ".xlsm"].includes(ext)) throw new ExcelBusy("File harus .xlsb / .xlsx / .xlsm");
+    const safe = path.basename(name).replace(/[^\w.\- ]/g, "_");
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+    const dest = path.join(UPLOAD_DIR, `${stamp}_${safe}`);
+    await pipeline(Readable.fromWeb(body as never), fs.createWriteStream(dest));
+    const size = fs.statSync(dest).size;
+    if (size === 0) {
+      fs.rmSync(dest, { force: true });
+      throw new ExcelBusy("File kosong (0 byte) / upload tidak sampai ke server. Coba upload ulang.");
+    }
+    this.say("ok", `File diterima (${(size / 1e6).toFixed(1)} MB). Membuka di Excel…`);
+    if (this.kind === "demo") (this.backend as MemoryBackend).reset(path.basename(dest));
+    else {
+      this.lastUpload = path.basename(dest);
+      try {
+        await this.mac().openFile(dest);
+      } catch (e) {
+        throw new ExcelBusy(`${(e as Error).message} File sudah tersimpan di: ${dest} — buka manual di Excel (klik dua kali), lalu tekan "Pakai file yang sudah terbuka".`);
+      }
+    }
+    this.filePath = dest;
+    this.origName = safe;
+    await this.afterOpen();
+    if (fresh) await this.startFresh();
+    this.say("ok", `Siap! '${safe}' terbuka. Hasil scan langsung ditulis ke file ini.`);
+  }
+
+  async save() {
+    this.say("info", "Menyimpan workbook…");
+    await this.backend.save();
+    this.say("ok", "Workbook disimpan.");
+  }
+
+  // ---------- data tabel (untuk layar komputer & riwayat box) ----------
+  async tableRows(): Promise<TableRow[]> {
+    if (!this.backend.connected) return [];
+    if (this.cache && this.cache.v === this.dataVersion) return this.cache.rows;
+    const xl = this.backend;
+    const start = this.cfg.startRow;
+    const colC = (await xl.colValues("C", start, await xl.lastRow())).map(norm);
+    let lastFilled = -1;
+    colC.forEach((v, i) => {
+      if (v) lastFilled = i;
+    });
+    const rows: TableRow[] = [];
+    if (lastFilled >= 0) {
+      const data = await xl.readRows(start, start + lastFilled);
+      data.forEach((r, i) => {
+        if (!norm(r[2])) return;
+        const j = r[9];
+        rows.push({
+          row: start + i,
+          no: norm(r[1]),
+          folder: norm(r[2]),
+          boxLama: norm(r[3]),
+          box: norm(r[4]),
+          kategori: norm(r[5]),
+          cif: norm(r[7]),
+          nama: norm(r[8]),
+          tanggal: typeof j === "number" && j >= 20000 ? serialToText(j) : norm(j),
+          oriCopy: norm(r[11]),
+          label: norm(r[12]),
+        });
+      });
+    }
+    rows.reverse();
+    this.cache = { v: this.dataVersion, rows };
+    return rows;
+  }
+
+  /** Box A / B yang pernah diinput (terbaru dulu), diambil dari kolom E yang berisi nomor box asli. */
+  async recentBoxes(l: "A" | "B"): Promise<string[]> {
+    const out: string[] = [];
+    const add = (v?: string) => v && !out.includes(v) && out.push(v);
+    add(this.wizard?.sticky[l === "A" ? "boxA" : "boxB"]);
+    try {
+      for (const r of await this.tableRows()) {
+        if (r.label.toLowerCase() !== `label ${l.toLowerCase()}`) continue;
+        if (!r.box || /^(cek nomor|belum terlabel)/i.test(r.box)) continue;
+        add(r.box);
+        if (out.length >= 6) break;
+      }
+    } catch {
+      /* riwayat hanya bantuan */
+    }
+    return out.slice(0, 6);
+  }
+
+  async diagnose() {
+    try {
+      return await this.backend.diagnose();
+    } catch (e) {
+      return [{ status: "fail" as const, label: "Diagnosa", detail: (e as Error).message }];
+    }
+  }
+
+  // ---------- state ----------
+  async state(since = 0) {
+    const w = this.wizard;
+    return {
+      connected: this.backend.connected,
+      workbook: this.backend.name,
+      file: this.origName,
+      mode: this.kind,
+      done: w.doneCount,
+      operator: this.operator,
+      dataVersion: this.dataVersion,
+      phoneOnline: Date.now() - this.phoneSeen < 15000,
+      paired: pairedCount(),
+      patterns: this.cfg.patterns,
+      cats: Object.values(this.cats),
+      wizard: await w.view(),
+      msgs: this.msgs.filter((m) => m.id > since),
+      lastId: this.mid,
+    };
+  }
+
+  /** Jalankan aksi; kembalikan state terbaru. */
+  act(action: string, body: Record<string, unknown>) {
+    const since = Number(body.since ?? 0);
+    return this.run(async () => {
+      try {
+        if (action === "state") {
+          if (body.client === "phone") this.phoneSeen = Date.now();
+          return this.state(since);
+        }
+        if (action === "connect") await this.connect(body.name as string | undefined);
+        else if (!this.backend.connected) throw new ExcelBusy("Belum ada file Excel. Upload file .xlsb di komputer dulu.");
+        else {
+          const w = this.wizard;
+          if (body.client === "phone") this.phoneSeen = Date.now();
+          switch (action) {
+            case "operator":
+              this.operator = String(body.text ?? "").trim();
+              w.operator = this.operator;
+              break;
+            case "wiz_start":
+              w.start();
+              break;
+            case "wiz_input":
+              await w.input(String(body.value ?? ""), !!body.force);
+              break;
+            case "wiz_reuse":
+              await w.reuse();
+              break;
+            case "wiz_skip":
+              await w.skip();
+              break;
+            case "wiz_none":
+              await w.none();
+              break;
+            case "wiz_back":
+              w.back();
+              break;
+            case "wiz_cancel":
+              w.cancel();
+              break;
+            case "wiz_copy":
+              w.setCopy(!!body.copy);
+              break;
+            case "undo":
+              await w.undoLast();
+              break;
+            case "save":
+              await this.save();
+              break;
+          }
+          if (w.needAutosave) {
+            w.needAutosave = false;
+            await this.save();
+          }
+        }
+      } catch (e) {
+        this.say("err", e instanceof ExcelBusy ? e.message : `Error: ${(e as Error).message}`);
+      }
+      return this.state(since);
+    });
+  }
+}
+
+const g = globalThis as unknown as { __scanSession?: Session };
+/** Singleton (tahan hot-reload dev server). */
+export function getSession(): Session {
+  return (g.__scanSession ??= new Session());
+}

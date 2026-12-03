@@ -1,0 +1,64 @@
+import type { CategoryInfo } from "./engine";
+import type { TableRow } from "./session";
+import type { WizardView } from "./wizard";
+
+export type { CategoryInfo, TableRow, WizardView };
+export type Level = "ok" | "info" | "warn" | "err";
+export interface Msg { id: number; t: string; level: Level; msg: string }
+export interface AppState {
+  connected: boolean; workbook: string; file: string; mode: string; done: number; operator: string;
+  dataVersion: number; phoneOnline: boolean; paired: number; patterns: { folder: string; boxLama: string; boxA: string; boxB: string; cif: string }; cats: CategoryInfo[]; wizard: WizardView; msgs: Msg[]; lastId: number;
+}
+
+export const getKey = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem("k") ?? ""));
+export const getToken = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem("phoneToken") ?? ""));
+
+/** 401 = belum terautentikasi (laptop: kunci salah; HP: belum pairing / sesi dicabut). */
+export class AuthError extends Error {}
+
+/** Ambil ?k= dari alamat (khusus laptop), simpan, lalu bersihkan dari address bar. */
+export function captureKey() {
+  const k = new URLSearchParams(location.search).get("k");
+  if (k) {
+    localStorage.setItem("k", k);
+    history.replaceState(null, "", location.pathname);
+  }
+}
+
+export async function post<T = AppState>(body: Record<string, unknown>): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (getKey()) headers["X-Key"] = getKey();
+  if (getToken()) headers["X-Phone"] = getToken();
+  const r = await fetch("/api/action", { method: "POST", headers, body: JSON.stringify(body) });
+  if (r.status === 401) throw new AuthError("Kunci salah. Buka ulang alamat dari Terminal, atau isi kunci akses.");
+  if (r.status === 403) throw new Error("Aksi ini hanya bisa dilakukan dari layar laptop.");
+  if (!r.ok) throw new Error(`Server error ${r.status}`);
+  return (await r.json()) as T;
+}
+
+/** HP: tukar kode 6 digit dari layar laptop dengan token sesi. */
+export async function pair(code: string): Promise<void> {
+  const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+  const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
+  if (!r.ok || !j.token) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
+  localStorage.setItem("phoneToken", j.token);
+}
+
+export function beep(ok: boolean) {
+  try {
+    const AC = window.AudioContext || (window as never as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const c = new AC(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = ok ? 880 : 220; g.gain.value = 0.08; o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + (ok ? 0.08 : 0.3));
+  } catch { /* tanpa audio */ }
+  if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
+}
+
+export const maskCif = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 9);
+  return d.length > 3 ? `${d.slice(0, 3)}-${d.slice(3)}` : d;
+};
+export const maskDate = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+};

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""osascript PALSU untuk tes (npm run test:mac): meniru Microsoft Excel. Tidak dipakai saat aplikasi berjalan normal."""
+import json, os, re, sys
+ST=os.environ.get("FAKE_XL_STATE","/tmp/fake_excel.json")
+SEP, RSEP = chr(30), chr(29)
+args=sys.argv[1:]
+assert args[0]=="-e", args
+script, argv = args[1], args[2:]
+st=json.load(open(ST)) if os.path.exists(ST) else {"running":True,"workbooks":{},"saves":0,"deny":False,"calc":"calculation automatic","log":[]}
+def save(): json.dump(st,open(ST,"w"))
+def fail(msg,code=1): sys.stderr.write(msg+"\n"); sys.exit(code)
+st["log"].append(script.strip().split("\n")[0][:60]); 
+CIF={"018-110973":"MR FAHRUROZI MOHAMMAD","029-629581":"MS SUTJITRO MICHELLE TIFFANY"}
+REFF=json.load(open(os.environ.get("REFF_FIXTURE",os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","fixtures","reff.json"))))
+INDIV={1,2,3,4,5,6,7,8,9,10,15,17,18,19,22,23,32}
+def label_of(n): return "D" if n==43 else "C" if 26<=n<=42 else "B" if n in (11,12,13,14,16,20,21,24,25) else "A / B"
+def enc(v):
+    if v is None or v=="": return "s"
+    if isinstance(v,bool): return "s"+str(v)
+    if isinstance(v,(int,float)): return "n"+(str(int(v))+".0" if float(v).is_integer() else str(v))
+    return "s"+str(v)
+def wb_of(name):
+    if name not in st["workbooks"]: fail("Excel got an error: Can't get workbook \""+name+"\". (-1728)")
+    return st["workbooks"][name]
+def sheet_of(wb,name):
+    if name not in wb["sheets"]: fail("Excel got an error: Can't get worksheet \""+name+"\". (-1728)")
+    return wb["sheets"][name]
+IND=lambda r: f'OR(AND(F{r}>=1, F{r}<=10), F{r}=15, AND(F{r}>=17, F{r}<=19), AND(F{r}>=22, F{r}<=23), F{r}=32)'
+def default_formula(col,r):
+    if col=="E": return f'=IF(G{r}="TIDAK DIGUNAKAN","",IF(M{r}="","Belum Terlabel",IF(M{r}="Label a","Cek Nomor Box A",IF(M{r}="LABEL B","Cek Nomor Box B",IF(M{r}="LABEL C","",IF(M{r}="LABEL d",""))))))'
+    if col=="G": return f'=_xlfn.IFNA(VLOOKUP(F{r},REFF!$A$2:$B$45,2,FALSE()),"<--Cek Kembali!")'
+    if col=="H": return f'=IF(F{r}="", "", IF(OR(AND(F{r}>=11, F{r}<=14), F{r}=16, AND(F{r}>=20, F{r}<=21), AND(F{r}>=24, F{r}<=25), AND(F{r}>=26, F{r}<=31), AND(F{r}>=33, F{r}<=42), F{r}=43), IF(D{r}="", "KOLOM D BELUM TERISI", D{r}), "INDIVIDUAL"))'
+    if col=="I": return f'=IF(H{r}="", "", IFERROR(VLOOKUP(H{r}, CIF!$A:$B, 2, FALSE()), IFERROR(VLOOKUP(H{r}, \'CIF B\'!$A:$B, 2, FALSE()), IF({IND(r)}, "ISI MANUAL", "KOLOM D KOSONG"))))'
+    if col=="L": return f'=IF(F{r}="", "", IF({IND(r)}, "Original", ""))'
+    return f'=M_FORMULA_{r}'
+LIT=r'"((?:[^"]|"")*)"'
+unq=lambda x: x.replace('""','"')
+def ftext(sh,col,row): return sh.setdefault("formulas",{}).get(f"{col}{row}") or default_formula(col,row)
+def cell(sh,addr,sheetname="Data Entry"):
+    m=re.fullmatch(r"([A-Z]+)(\d+)",addr); col,row=m.group(1),int(m.group(2))
+    if sheetname=="REFF":
+        r=row-2
+        if row==1 or r<0 or r>=len(REFF) or ord(col)-65>=5: return None
+        return REFF[r][ord(col)-65]
+    ov=sh["cells"]
+    if col in "EGHILM" and sheetname=="Data Entry" and row>=5: return derived(sh,col,row)
+    if addr in ov: return ov[addr]
+    if col=="B" and 5<=row<=404: return row-4
+    return None
+def derived(sh,col,row):
+    ov=sh["cells"]; F=ov.get(f"F{row}")
+    if F is None: return "Belum Terlabel" if col=="E" else ("<--Cek Kembali!" if col=="G" else "")
+    n=int(F); ind=n in INDIV
+    H = (re.search(r', '+LIT+r'\)\)$',ftext(sh,"H",row)) or [0,""])[1] if ind else (ov.get(f"D{row}") or "KOLOM D BELUM TERISI")
+    H=unq(H) if ind else H
+    lits=re.search(LIT+', '+LIT+r'\)\)\)\)$',ftext(sh,"I",row))
+    I=CIF.get(H) or (unq(lits[1] if ind else lits[2]) if lits else "")
+    if col=="H": return H
+    if col=="I": return I
+    if col=="L": return unq((re.search(LIT+r', ""\)\)$',ftext(sh,"L",row)) or [0,""])[1]) if ind else ""
+    if col=="G": return f"Kategori {n}"
+    lab = "Label C" if n==32 else (("Label B" if (H=="" or I in ("ISI MANUAL","KOLOM D KOSONG")) else ("Label A" if H in CIF else "Label B")) if label_of(n)=="A / B" else "Label "+label_of(n))
+    if col=="M": return lab
+    ef=ftext(sh,"E",row)
+    pick=lambda key: unq((re.search('"'+key+'",'+LIT,ef) or [0,""])[1])
+    return pick("Label a") if lab=="Label A" else pick("LABEL B") if lab=="Label B" else ""
+def rng_cells(addr):
+    m=re.fullmatch(r"([A-Z])(\d+):([A-Z])(\d+)",addr)
+    c1,r1,c2,r2=m.group(1),int(m.group(2)),m.group(3),int(m.group(4))
+    return [[f"{chr(c)}{r}" for c in range(ord(c1),ord(c2)+1)] for r in range(r1,r2+1)]
+
+LBL=(re.search(r'--\s*as:(\w+)',script) or [None,None])[1]
+if st.get("deny") and "Microsoft Excel" in script and LBL!="running":
+    fail("execution error: Not authorized to send Apple events to Microsoft Excel. (-1743)",1)
+if LBL=='running':
+    print("true" if st["running"] else "false"); sys.exit(0)
+if not st["running"]: fail("Excel not running (-600)")
+if st.get("param_error") and LBL=="list":
+    fail("62:161: execution error: Microsoft Excel mengalami kesalahan: Kesalahan parameter. (-50)")
+if "return version" in script: print("16.89.1"); sys.exit(0)
+if "calculation as text" in script: print(st["calc"]); sys.exit(0)
+if LBL=="list":
+    print("".join(n+SEP for n in st["workbooks"])); sys.exit(0)
+if LBL=="open":
+    name=os.path.basename(argv[0])
+    if st.get("noopen"): save(); print("ok"); sys.exit(0)   # dialog macet: file tidak pernah terbuka
+    st["workbooks"][name]={"path":argv[0],"sheets":{"Data Entry":{"cells":{}},"REFF":{"cells":{}},"CIF":{"cells":{}},"CIF B":{"cells":{}}}}
+    save(); print("ok"); sys.exit(0)
+if LBL=="path":
+    print(wb_of(argv[0])["path"]); sys.exit(0)
+if LBL=="save":
+    wb_of(argv[0]); st["saves"]+=1; save(); print("ok"); sys.exit(0)
+if LBL in ("newworkbook","close"): print("ok"); sys.exit(0)
+if LBL=="select": print("ok"); sys.exit(0)
+if LBL=="evaluate":
+    wb=wb_of(argv[0]); sheet_of(wb,argv[1]); m=re.search(r'MATCH\("([^"]+)"',argv[2])
+    if not m: print("33"); sys.exit(0)
+    c=m.group(1); print(("1" if c in CIF else "0")+"|"+CIF.get(c,"")); sys.exit(0)
+if LBL=="formulas":
+    wb=wb_of(argv[0]); sh=sheet_of(wb,argv[1])
+    out=""
+    for row in rng_cells(argv[2]):
+        for addr in row:
+            col=re.match(r"([A-Z]+)",addr).group(1)
+            rownum=int(re.search(r"\d+",addr).group())
+            value=ftext(sh,col,rownum) if col in "EGHILM" and argv[1]=="Data Entry" and rownum>=5 else sh["cells"].get(addr,"")
+            out+=enc(value)+SEP
+        out+=RSEP
+    save()
+    sys.stdout.write(out); sys.exit(0)
+if LBL=="batch":
+    wb=wb_of(argv[0]); sh=sheet_of(wb,argv[1])
+    for i in range(2,len(argv),4):
+        addr,mode,val,flag=argv[i:i+4]
+        if mode in ("text","int") and addr[0] in "EGHILM" and int(addr[1:])>=5: st.setdefault("overwrites",[]).append(addr)
+        if mode=="text": sh["cells"][addr]=val
+        elif mode=="int": sh["cells"][addr]=int(val)
+        elif mode=="formula":
+            col,row=addr[0],int(addr[1:])
+            if col in "EGHILM" and row>=5:
+                if val==default_formula(col,row): sh.setdefault("formulas",{}).pop(addr,None)
+                else: sh.setdefault("formulas",{})[addr]=val
+            elif val=="": sh["cells"].pop(addr,None)
+            else: sh["cells"][addr]=int(val) if re.fullmatch(r"-?\d+",val) else val
+    save(); print("ok"); sys.exit(0)
+if LBL=="set":
+    wb=wb_of(argv[0]); sh=sheet_of(wb,argv[1]); addr,mode,val,flag=argv[2:6]
+    if mode in ("text","int") and addr[0] in "EGHILM" and int(addr[1:])>=5: st.setdefault("overwrites",[]).append(addr)   # menimpa rumus = pelanggaran
+    if mode=="text": sh["cells"][addr]=val
+    elif mode=="int": sh["cells"][addr]=int(val)
+    elif mode=="formula":
+        col,row=addr[0],int(addr[1:])
+        if col in "EGHILM" and row>=5:
+            if val==default_formula(col,row): sh.setdefault("formulas",{}).pop(addr,None)
+            else: sh.setdefault("formulas",{})[addr]=val
+        elif val=="": sh["cells"].pop(addr,None)
+        else: sh["cells"][addr]=int(val) if re.fullmatch(r"-?\d+",val) else val
+    save(); print("ok"); sys.exit(0)
+if LBL=="formula":
+    wb=wb_of(argv[0]); sh=sheet_of(wb,argv[1]); addr=argv[2]
+    col,row=addr[0],int(addr[1:])
+    if col in "EGHILM" and argv[1]=="Data Entry" and row>=5: print(ftext(sh,col,row)); sys.exit(0)
+    print(str(sh["cells"][addr]) if addr in sh["cells"] else ""); sys.exit(0)
+if LBL=="range":
+    wb=wb_of(argv[0]); sh=sheet_of(wb,argv[1])
+    sys.stdout.write("".join("".join(enc(cell(sh,a,argv[1]))+SEP for a in row)+RSEP for row in rng_cells(argv[2]))); sys.exit(0)
+fail("fake osascript: skrip tidak dikenali: "+script[:80])

@@ -1,0 +1,16 @@
+{
+  "sheetName": "Data Entry",
+  "workbookMatch": "Indexing_HSBC",
+  "startRow": 5,
+  "patterns": {
+    "cif": "\\d{3}-\\d{6}",
+    "folder": "\\d{10}",
+    "boxLama": "\\d{8}",
+    "boxA": "\\d{8}",
+    "boxB": "\\d{8}"
+  },
+  "autosaveEvery": 25,
+  "followRowInExcel": true,
+  "uppercaseNames": true,
+  "askOriCopyCategories": []
+}

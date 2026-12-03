@@ -1,0 +1,10 @@
+node_modules
+.next
+uploads
+.certs
+.scan_key
+data
+next-env.d.ts
+*.tsbuildinfo
+public/zxing
+public/ocr
