@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { loadConfig, UPLOAD_DIR, type ScanConfig } from "./config";
 import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type Level } from "./engine";
 import { ExcelBusy, MacExcelBackend } from "./excel-mac";
+import { WindowsExcelBackend } from "./excel-windows";
 import { MemoryBackend } from "./memory";
 import { pairedCount } from "./pairing";
 import { Wizard } from "./wizard";
@@ -32,7 +33,7 @@ export interface TableRow {
 
 export class Session {
   cfg: ScanConfig = loadConfig();
-  readonly kind: "excel-mac" | "demo";
+  readonly kind: "excel-mac" | "excel-windows" | "demo";
   backend: Backend;
   wizard!: Wizard;
   cats: Record<number, CategoryInfo> = defaultCategories();
@@ -49,10 +50,20 @@ export class Session {
 
   constructor() {
     const want = process.env.SCAN_BACKEND;
-    this.kind = want === "demo" || (want !== "mac" && process.platform !== "darwin") ? "demo" : "excel-mac";
-    this.backend = this.kind === "demo" ? new MemoryBackend() : new MacExcelBackend(this.cfg);
+    this.kind =
+      want === "demo" || (!["mac", "windows"].includes(want ?? "") && !["darwin", "win32"].includes(process.platform))
+        ? "demo"
+        : want === "windows" || (want !== "mac" && process.platform === "win32")
+          ? "excel-windows"
+          : "excel-mac";
+    this.backend =
+      this.kind === "demo"
+        ? new MemoryBackend()
+        : this.kind === "excel-windows"
+          ? new WindowsExcelBackend(this.cfg)
+          : new MacExcelBackend(this.cfg);
     this.newWizard();
-    if (this.kind === "demo") this.say("info", "MODE DEMO: tanpa Excel (data hanya di memori). Untuk menulis ke Excel, jalankan di Mac.");
+    if (this.kind === "demo") this.say("info", "MODE DEMO: tanpa Excel (data hanya di memori). Jalankan di Mac atau Windows untuk menulis ke Excel.");
   }
 
   private newWizard() {
@@ -89,8 +100,9 @@ export class Session {
     return r;
   }
 
-  private mac() {
-    return this.backend as MacExcelBackend;
+  private excel(): MacExcelBackend | WindowsExcelBackend {
+    if (this.backend instanceof MacExcelBackend || this.backend instanceof WindowsExcelBackend) return this.backend;
+    throw new ExcelBusy("Backend Excel tidak tersedia.");
   }
 
   // ---------- koneksi / upload ----------
@@ -102,15 +114,15 @@ export class Session {
       this.say("ok", "Terhubung ke workbook DEMO.");
       return;
     }
-    const names = await this.mac().listWorkbooks();
+    const names = await this.excel().listWorkbooks();
     if (!names.length) throw new ExcelBusy("Tidak ada workbook terbuka di Excel. Buka file .xlsb dulu atau upload lewat halaman ini.");
     const pick =
       name ||
       (this.lastUpload && names.find((n) => n === this.lastUpload)) ||
       names.find((n) => n.toLowerCase().includes(this.cfg.workbookMatch.toLowerCase())) ||
       names[0];
-    await this.mac().attach(pick);
-    this.filePath = (await this.mac().fullPath()) || "";
+    await this.excel().attach(pick);
+    this.filePath = (await this.excel().fullPath()) || "";
     this.origName = path.basename(this.filePath) || pick;
     await this.afterOpen();
     this.say("ok", `Terhubung ke '${pick}'.`);
@@ -158,7 +170,7 @@ export class Session {
     else {
       this.lastUpload = path.basename(dest);
       try {
-        await this.mac().openFile(dest);
+        await this.excel().openFile(dest);
       } catch (e) {
         throw new ExcelBusy(`${(e as Error).message} File sudah tersimpan di: ${dest} — buka manual di Excel (klik dua kali), lalu tekan "Pakai file yang sudah terbuka".`);
       }

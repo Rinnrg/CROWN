@@ -4,20 +4,23 @@ Upload file `.xlsb` di komputer, lihat data Excel-nya, lalu scan folder/box/CIF 
 Setiap dokumen yang selesai langsung ditulis ke sheet **Data Entry** di Excel yang terbuka
 (rumus G, H, I, L, M tetap hidup, format file tidak berubah).
 
-## Menjalankan (Mac + Microsoft Excel + Node.js 20.9+)
+## Menjalankan (Mac atau Windows + Microsoft Excel desktop + Node.js 20.9+)
 
 ```bash
 npm install
-npm run selftest   # sekali saja: uji tulis/baca ke Excel memakai workbook kosong sementara
 npm run dev
 ```
 
-1. Saat pertama kali, macOS bertanya apakah Terminal boleh mengontrol Excel -> **Izinkan**.
-2. Web laptop terbuka otomatis di browser (atau buka alamat `https://localhost:3000/?k=...` dari Terminal). Peringatan sertifikat -> **Lanjutkan**.
+1. **Mac:** jalankan `npm run selftest` sekali untuk menguji tulis/baca; saat pertama kali macOS meminta izin mengontrol Excel, pilih **Izinkan**.
+   **Windows:** gunakan Windows dengan Microsoft Excel desktop terpasang dan jalankan perintah dari akun Windows yang sama dengan Excel.
+   Akses Excel dilakukan melalui PowerShell/COM; tidak perlu memasang paket tambahan.
+2. Buka alamat laptop yang dicetak di Terminal (di Mac juga bisa `https://localhost:3000/?k=...`). Peringatan sertifikat -> **Lanjutkan**.
 3. **Upload file .xlsb** -> otomatis terbuka di Excel, datanya tampil di tabel (diperbarui otomatis).
 4. Tekan **Scan** -> muncul QR halaman HP. Scan QR dengan kamera HP (Wi-Fi yang sama).
 5. Di web laptop tekan **Buat kode** -> muncul **kode 6 digit** (sekali pakai, berlaku 10 menit). Di HP hanya ada kolom input kode: ketik kode itu -> **Hubungkan**.
 6. Di HP: **Scan untuk Input**. (**Cek Kategori Box** = masih maintenance.)
+
+Pada Windows, `npm run dev` mengikat server ke alamat LAN yang terdeteksi dan membuat HTTPS melalui Next.js. Izinkan Node.js di Windows Defender Firewall untuk jaringan **Private**; bila diminta di HP, lanjutkan melewati peringatan sertifikat lokal. Pastikan laptop dan HP berada di Wi-Fi yang sama. Excel harus dibuka di PC yang menjalankan server karena PC itu yang menulis workbook.
 
 HP yang sudah terhubung tetap tersambung (tidak perlu kode lagi) sampai laptop menekan **Putuskan semua HP**.
 Keamanan: kode salah 5x -> dikunci 60 detik; token HP hanya boleh scan/input (tidak bisa upload, unduh file, atau membuat kode).
@@ -87,16 +90,22 @@ Setiap langkah punya tombol **Input manual** (CIF otomatis berformat 3 digit-6 d
 
 ## Deploy ke website
 
-Penulisan ke `.xlsb` dilakukan oleh **Excel yang terbuka di Mac**, jadi server harus berjalan di Mac itu
+Penulisan ke `.xlsb` dilakukan oleh **Excel desktop yang terbuka di PC server (Mac atau Windows)**, jadi server harus berjalan di PC itu
 (sheet CIF berisi >1 juta baris; menulis ulang .xlsb di server cloud tidak realistis dan berisiko merusak file).
 
 ```bash
+# Mac / Linux
 export SCAN_KEY="isi-kunci-panjang-dan-acak"
-npm run build && npm start                        # http://localhost:3000
-cloudflared tunnel --url http://localhost:3000    # alamat https publik, kamera tanpa peringatan sertifikat
-# alternatif: tailscale funnel 3000
+npm run build && npm start
+
+# Windows PowerShell
+$env:SCAN_KEY = "isi-kunci-panjang-dan-acak"
+npm run build
+npm start
 ```
 
+- Untuk kamera HP di jaringan lokal, gunakan `npm run dev` agar server memakai HTTPS. `npm start` adalah HTTP produksi.
+- Bila perlu akses HTTPS dari internet, arahkan Cloudflare Tunnel / Tailscale Funnel ke `http://localhost:3000`.
 - Pakai **Cloudflare Access** / Tailscale ACL bila diakses di luar jaringan kantor; data ini sensitif.
 - **Vercel/Netlify (serverless) tidak bisa untuk mode Excel**: tidak ada Excel, batas upload ~4,5 MB, disk read-only.
 - Laptop memakai **kunci admin** (`SCAN_KEY` / `.scan_key`, otomatis ikut di alamat yang dibuka `npm run dev`); HP memakai **kode pairing** dari web laptop. API menolak permintaan tanpa salah satunya.
@@ -124,6 +133,7 @@ cloudflared tunnel --url http://localhost:3000    # alamat https publik, kamera 
 ```bash
 npm test            # alur wizard, pairing kode, REFF asli, dan pembacaan barcode (foto label asli) + OCR formulir
 npm run test:mac    # lapisan Excel for Mac diuji dengan osascript TIRUAN (upload -> buka -> wizard -> tabel -> undo -> error izin)
+npm run test:windows # pemilihan backend Windows, adapter PowerShell tiruan, batch tulis & simpan
 npm run selftest    # (di Mac, butuh Excel) uji tulis/baca nyata ke workbook kosong sementara
 ```
 
@@ -134,6 +144,8 @@ Uji browser sungguhan (opsional): lihat `tests/browser/` (pairing + wizard lewat
 ```
 src/lib/wizard.ts      alur langkah + tulis ke Excel (tes: npm test)
 src/lib/excel-mac.ts   backend Excel for Mac (AppleScript)
+src/lib/excel-windows.ts backend Excel Windows (PowerShell / COM)
+scripts/excel-windows.ps1 operasi Excel COM untuk backend Windows
 src/lib/memory.ts      backend demo
 src/lib/session.ts     sesi, upload, tabel, antrian operasi
 src/lib/vision/       baca barcode (ZXing WASM) + OCR (Tesseract WASM) + penyaring kandidat

@@ -10,15 +10,18 @@ const ROOT = process.cwd();
 const PORT = process.env.PORT || "3000";
 const require = createRequire(import.meta.url);
 
-const SKIP = /^(utun|awdl|llw|bridge|vmnet|vboxnet|docker|veth|br-|ap\d|anpi|gif|stf|lo)/i;
+const SKIP = /^(utun|awdl|llw|bridge|vmnet|vboxnet|docker|veth|br-|ap\d|anpi|gif|stf|lo|vEthernet|VirtualBox|VMware|Bluetooth|TAP|TUN|Tailscale|WireGuard|ZeroTier|OpenVPN)/i;
 const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 function lanAll() {
   const out = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     if (SKIP.test(name)) continue;
     for (const i of list ?? []) {
-      if (i.family !== "IPv4" || i.internal || i.address.startsWith("169.254.")) continue;
-      out.push({ address: i.address, score: (name === "en0" ? 100 : /^en\d/.test(name) ? 80 : 50) + (PRIVATE.test(i.address) ? 10 : 0) });
+      if ((i.family !== "IPv4" && i.family !== 4) || i.internal || i.address.startsWith("169.254.")) continue;
+      const score =
+        (name === "en0" || /^wi-?fi/i.test(name) ? 100 : /^en\d|^ethernet/i.test(name) ? 80 : 50) +
+        (PRIVATE.test(i.address) ? 10 : 0);
+      out.push({ address: i.address, score });
     }
   }
   return out.sort((a, b) => b.score - a.score).map((x) => x.address);
@@ -57,24 +60,30 @@ try {
 
 const ip = lanIp();
 const key = getKey();
-const { cert, key: keyFile } = ensureCert(ip);
-const desktop = `https://localhost:${PORT}/?k=${key}`;
+const isWindows = process.platform === "win32";
+const certFiles = isWindows ? null : ensureCert(ip);
+const desktopHost = isWindows ? ip : "localhost";
+const desktop = `https://${desktopHost}:${PORT}/?k=${key}`;
 const phone = `https://${ip}:${PORT}/phone`;
 
 console.log("\n" + "=".repeat(64));
-console.log("Buka di LAPTOP (otomatis terbuka di browser):\n\n   " + desktop + "\n");
+console.log("Alamat web LAPTOP (buka di browser):\n\n   " + desktop + "\n");
 console.log("Sambungkan HP: di web laptop tekan Scan -> Buat kode, lalu ketik kode 6 digit di HP.");
 console.log("Halaman HP: " + phone + "   (QR-nya juga ada di web laptop)");
 if (lanList.length > 1) console.log("Alamat lain bila HP tidak bisa membuka: " + lanList.slice(1).map((x) => `https://${x}:${PORT}/phone`).join("  "));
 console.log("");
 console.log("Kunci laptop: " + key + "   (hanya diminta bila web laptop dibuka tanpa ?k=...)");
-console.log("Browser akan memperingatkan sertifikat (dibuat lokal): pilih Lanjutkan.");
+console.log(isWindows
+  ? "HTTPS dibuat oleh Next.js saat pertama kali berjalan; pada HP, lanjutkan melewati peringatan sertifikat lokal."
+  : "Browser akan memperingatkan sertifikat (dibuat lokal): pilih Lanjutkan.");
 console.log("=".repeat(64) + "\n");
 
 const nextBin = require.resolve("next/dist/bin/next");
+const nextArgs = [nextBin, "dev", "-H", isWindows ? ip : "0.0.0.0", "-p", PORT, "--experimental-https"];
+if (certFiles) nextArgs.push("--experimental-https-key", certFiles.key, "--experimental-https-cert", certFiles.cert);
 const child = spawn(
   process.execPath,
-  [nextBin, "dev", "-H", "0.0.0.0", "-p", PORT, "--experimental-https", "--experimental-https-key", keyFile, "--experimental-https-cert", cert],
+  nextArgs,
   { stdio: "inherit", env: { ...process.env, SCAN_KEY: key } },
 );
 if (process.platform === "darwin" && !process.env.NO_OPEN) setTimeout(() => { try { spawn("open", [desktop], { stdio: "ignore", detached: true }).unref(); } catch {} }, 4000);

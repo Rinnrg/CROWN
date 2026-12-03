@@ -7,8 +7,9 @@
     "dev:plain": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "start": "node scripts/start.mjs",
-    "demo": "SCAN_BACKEND=demo node scripts/dev.mjs",
+    "demo": "node scripts/demo.mjs",
     "test": "tsx tests/wizard.test.ts && tsx tests/pairing.test.ts && tsx tests/reff.test.ts && tsx tests/vision.test.ts",
+    "test:windows": "tsx tests/windows-backend.test.ts",
     "selftest": "tsx scripts/selftest.ts",
     "test:mac": "PATH=$PWD/tests/fake-bin:$PATH SCAN_BACKEND=mac FAKE_XL_STATE=/tmp/fake_excel.json tsx tests/mac-integration.ts",
     "postinstall": "node scripts/copy-assets.mjs"
