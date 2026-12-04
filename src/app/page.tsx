@@ -70,11 +70,22 @@ export default function Desktop() {
   useEffect(() => {
     try { captureAgent(); } catch (e) { setErr((e as Error).message); }
     captureKey();
+    const host = location.hostname;
+    const remote = !/^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(host);
+    const savedAgentUrl = getAgentUrl();
+    if (remote && /Macintosh/i.test(navigator.userAgent) && getKey() && savedAgentUrl) {
+      try {
+        const savedAgent = new URL(savedAgentUrl);
+        const privateIp = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(savedAgent.hostname);
+        if (privateIp) saveAgentConnection(`${savedAgent.protocol}//localhost${savedAgent.port ? `:${savedAgent.port}` : ""}`, getKey());
+      } catch (error) {
+        setErr(`Alamat agent tersimpan tidak valid: ${(error as Error).message}`);
+      }
+    }
     setAgentUrlIn(getAgentUrl());
     setAgentUrlSaved(getAgentUrl());
     setAgentKeyIn(getKey());
-    const host = location.hostname;
-    setRemoteSite(!/^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(host));
+    setRemoteSite(remote);
     void poll();
     const id = setInterval(poll, 2000);
     return () => clearInterval(id);
@@ -214,7 +225,7 @@ export default function Desktop() {
       {(remoteSite || agentUrlSaved) && (
         <div className="card">
           <h2>Hubungkan Excel di laptop ini</h2>
-          <div className="small mut">Pertama kali, klik dua kali <code>Install-Scan-Indexing.command</code> (Mac) atau <code>Install-Scan-Indexing.vbs</code> (Windows) di laptop Excel untuk mengatur agent otomatis. Setelah itu agent aktif saat login dan Vercel terbuka dengan key laptop ini. Membuka website Vercel saja tidak menjalankan agent.</div>
+          <div className="small mut">Pertama kali, klik dua kali <code>Install-Scan-Indexing.command</code> (Mac) atau <code>Install-Scan-Indexing.vbs</code> (Windows) di laptop Excel untuk mengatur agent otomatis. Setelah itu agent aktif saat login dan Vercel terbuka dengan key laptop ini. Di Mac, alamat agent otomatis memakai localhost agar tidak terpengaruh perubahan IP Wi-Fi. Membuka website Vercel saja tidak menjalankan agent.</div>
           <div className="row" style={{ marginTop: 8 }}>
             <input className="grow" value={agentUrlIn} onChange={(e) => setAgentUrlIn(e.target.value)} placeholder="https://192.168.1.25:3000" autoCapitalize="off" autoCorrect="off" />
             <input className="grow" type="password" value={agentKeyIn} onChange={(e) => setAgentKeyIn(e.target.value)} placeholder="Kunci agent (.scan_key)" autoCapitalize="off" autoCorrect="off" />
