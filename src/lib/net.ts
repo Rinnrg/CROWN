@@ -1,4 +1,5 @@
 import os from "node:os";
+import { execFileSync } from "node:child_process";
 
 export interface LanAddr {
   name: string;
@@ -26,3 +27,10 @@ export function lanCandidates(): LanAddr[] {
 }
 
 export const lanIp = () => lanCandidates()[0]?.address ?? "127.0.0.1";
+
+export function lanHost() {
+  if (process.platform !== "darwin") return lanIp();
+  const name = execFileSync("scutil", ["--get", "LocalHostName"], { encoding: "utf8" }).trim();
+  if (!name) throw new Error("Nama Bonjour Mac tidak tersedia.");
+  return `${name.toLowerCase()}.local`;
+}

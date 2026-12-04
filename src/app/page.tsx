@@ -135,15 +135,10 @@ export default function Desktop() {
     setShowScan(true);
     try {
       const { url, alternatives } = await post<{ url: string; alternatives: string[] }>({ action: "link" });
-      const phoneLink = (agentEndpoint: string) => {
-        const page = new URL("/phone", location.origin);
-        page.searchParams.set("agent", new URL(agentEndpoint).origin);
-        return page.toString();
-      };
-      setLink(phoneLink(url));
-      setAlts((alternatives ?? []).map(phoneLink));
+      setLink(url);
+      setAlts(alternatives ?? []);
       const QR = await import("qrcode");
-      setQr(await QR.toDataURL(phoneLink(url), { margin: 1, width: 440 }));
+      setQr(await QR.toDataURL(url, { margin: 1, width: 440 }));
     } catch (e) { setErr((e as Error).message); }
   }
 

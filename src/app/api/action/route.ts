@@ -1,6 +1,6 @@
 import { corsJson, corsOptions, isAllowedRequestOrigin } from "@/lib/cors";
 import { authLevel } from "@/lib/auth";
-import { lanCandidates, lanIp } from "@/lib/net";
+import { lanCandidates, lanHost } from "@/lib/net";
 import { activeCode, createCode, pairedCount, revokeAll } from "@/lib/pairing";
 import { getSession } from "@/lib/session";
 
@@ -20,7 +20,7 @@ function phoneUrls(req: Request): { url: string; alternatives: string[] } {
   const local = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(h);
   const mk = (ip: string) => `${proto}://${ip}${port ? `:${port}` : ""}/phone`;
   if (!local) return { url: `${proto}://${host}/phone`, alternatives: [] };
-  const main = mk(lanIp());
+  const main = mk(lanHost());
   return { url: main, alternatives: lanCandidates().map((c) => mk(c.address)).filter((u) => u !== main) };
 }
 

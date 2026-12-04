@@ -29,6 +29,11 @@ function lanAll() {
 }
 const lanList = lanAll();
 const lanIp = () => lanList[0] ?? "127.0.0.1";
+function macLocalHost() {
+  const name = execFileSync("scutil", ["--get", "LocalHostName"], { encoding: "utf8" }).trim();
+  if (!name) throw new Error("Nama Bonjour Mac tidak tersedia.");
+  return `${name.toLowerCase()}.local`;
+}
 
 function getKey() {
   if (process.env.SCAN_KEY) return process.env.SCAN_KEY;
@@ -41,13 +46,15 @@ function getKey() {
 
 function ensureCert(ip) {
   const ips = [...new Set([ip, ...lanList])];
-  const stampValue = ips.join(",");
+  const macHost = process.platform === "darwin" ? macLocalHost() : "";
+  const dnsNames = ["localhost", ...(macHost ? [macHost] : [])];
+  const stampValue = `${dnsNames.join(",")};${ips.join(",")}`;
   const dir = path.join(ROOT, ".certs");
   fs.mkdirSync(dir, { recursive: true });
   const [cert, key, stamp] = ["cert.pem", "key.pem", "ip.txt"].map((n) => path.join(dir, n));
   if ([cert, key, stamp].every(fs.existsSync) && fs.readFileSync(stamp, "utf8").trim() === stampValue) return { cert, key };
   const cnf = path.join(dir, "openssl.cnf");
-  fs.writeFileSync(cnf, `[req]\ndistinguished_name=dn\nx509_extensions=v3\nprompt=no\n[dn]\nCN=scan-indexing\n[v3]\nsubjectAltName=DNS:localhost,IP:127.0.0.1,${ips.map((x) => `IP:${x}`).join(",")}\n`);
+  fs.writeFileSync(cnf, `[req]\ndistinguished_name=dn\nx509_extensions=v3\nprompt=no\n[dn]\nCN=scan-indexing\n[v3]\nsubjectAltName=${dnsNames.map((x) => `DNS:${x}`).join(",")},IP:127.0.0.1,${ips.map((x) => `IP:${x}`).join(",")}\n`);
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "825", "-config", cnf], { stdio: "ignore" });
   fs.writeFileSync(stamp, stampValue);
   return { cert, key };
@@ -64,8 +71,9 @@ const key = getKey();
 const isWindows = process.platform === "win32";
 const certFiles = isWindows ? null : ensureCert(ip);
 const desktopHost = isWindows ? ip : "localhost";
+const phoneHost = isWindows ? ip : macLocalHost();
 const desktop = `https://${desktopHost}:${PORT}/?k=${key}`;
-const phone = `https://${ip}:${PORT}/phone`;
+const phone = `https://${phoneHost}:${PORT}/phone`;
 let frontendLink = "";
 if (process.env.SCAN_FRONTEND_URL) {
   try {
@@ -85,7 +93,7 @@ console.log("\n" + "=".repeat(64));
 if (frontendLink) console.log("Alamat agent untuk browser laptop: https://" + desktopHost + ":" + PORT);
 else console.log("Alamat web LAPTOP (buka di browser):\n\n   " + desktop + "\n");
 console.log("Sambungkan HP: di web laptop tekan Scan -> Buat kode, lalu ketik kode 6 digit di HP.");
-console.log("Alamat LAN HP: https://" + ip + ":" + PORT + "   ·   halaman HP: " + phone);
+console.log("Alamat agent HP: https://" + phoneHost + ":" + PORT + "   ·   halaman HP: " + phone);
 if (lanList.length > 1) console.log("Alamat lain bila HP tidak bisa membuka: " + lanList.slice(1).map((x) => `https://${x}:${PORT}/phone`).join("  "));
 console.log("");
 if (frontendLink) console.log("Key unik tersimpan lokal dan akan dibawa langsung ke browser; tidak dicatat di log.");

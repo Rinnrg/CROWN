@@ -37,6 +37,21 @@ export function captureAgent() {
 
 export const apiUrl = (path: string) => `${getAgentUrl()}${path}`;
 
+async function fetchAgent(path: string, init: RequestInit) {
+  try {
+    return await fetch(apiUrl(path), init);
+  } catch (error) {
+    const detail = error instanceof Error ? ` (${error.message})` : "";
+    const agentUrl = getAgentUrl();
+    const certificateHelp = agentUrl
+      ? ` Jika belum pernah dipakai di perangkat ini, buka ${agentUrl}/api/action langsung dan setujui sertifikat HTTPS.`
+      : "";
+    throw new Error(
+      `Tidak dapat menghubungi agent ${agentUrl || "lokal"}${detail}. Pastikan agent berjalan, perangkat berada di Wi-Fi yang sama, izin jaringan lokal aktif, dan sertifikat HTTPS agent sudah dipercaya pada perangkat ini.${certificateHelp}`,
+    );
+  }
+}
+
 /** 401 = belum terautentikasi (laptop: kunci salah; HP: belum pairing / sesi dicabut). */
 export class AuthError extends Error {}
 
@@ -60,7 +75,7 @@ export async function post<T = AppState>(body: Record<string, unknown>): Promise
   } else if (getKey()) {
     headers["X-Key"] = getKey();
   }
-  const r = await fetch(apiUrl("/api/action"), { method: "POST", headers, body: JSON.stringify(body) });
+  const r = await fetchAgent("/api/action", { method: "POST", headers, body: JSON.stringify(body) });
   if (r.status === 401) {
     throw new AuthError(getAgentUrl()
       ? "Kunci agent tidak cocok. Hubungkan ulang memakai key dari laptop yang menjalankan agent."
@@ -80,7 +95,7 @@ export async function post<T = AppState>(body: Record<string, unknown>): Promise
 
 /** HP: tukar kode 6 digit dari layar laptop dengan token sesi. */
 export async function pair(code: string): Promise<void> {
-  const r = await fetch(apiUrl("/api/pair"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+  const r = await fetchAgent("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
   if (!r.ok || !j.token) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
   localStorage.setItem("phoneToken", j.token);
