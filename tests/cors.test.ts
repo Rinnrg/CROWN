@@ -20,6 +20,19 @@ async function main() {
   assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "https://crown.vercel.app");
   assert.match(preflight.headers.get("Access-Control-Allow-Headers") ?? "", /X-Key/);
 
+  const localPhone = new Request("http://localhost:3000/api/action", {
+    method: "OPTIONS",
+    headers: {
+      Host: "macbook-pro-rino.local:3000",
+      Origin: "https://macbook-pro-rino.local:3000",
+      "X-Forwarded-Proto": "https",
+    },
+  });
+  assert.equal(isAllowedRequestOrigin(localPhone), true);
+  const localPreflight = corsOptions(localPhone);
+  assert.equal(localPreflight.status, 204);
+  assert.equal(localPreflight.headers.get("Access-Control-Allow-Origin"), "https://macbook-pro-rino.local:3000");
+
   const untrusted = new Request("https://192.168.1.25:3000/api/action", {
     method: "POST",
     headers: { Origin: "https://attacker.example" },

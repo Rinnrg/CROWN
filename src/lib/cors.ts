@@ -22,10 +22,24 @@ const allowedOrigins = () =>
       : undefined,
   );
 
+function requestOrigin(req: Request) {
+  const requestUrl = new URL(req.url);
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0].trim();
+  const host = forwardedHost || req.headers.get("host");
+  if (!host) return requestUrl.origin;
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const proto = forwardedProto || requestUrl.protocol.slice(0, -1);
+  try {
+    return new URL(`${proto}://${host}`).origin;
+  } catch {
+    return "";
+  }
+}
+
 export function isAllowedRequestOrigin(req: Request) {
   const origin = req.headers.get("origin");
   if (!origin) return true;
-  if (origin === new URL(req.url).origin) return true;
+  if (origin === requestOrigin(req)) return true;
   return allowedOrigins().has(origin);
 }
 
