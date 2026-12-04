@@ -15,8 +15,8 @@ npm run dev
    **Windows:** gunakan Windows dengan Microsoft Excel desktop terpasang dan jalankan perintah dari akun Windows yang sama dengan Excel.
    Akses Excel dilakukan melalui PowerShell/COM; tidak perlu memasang paket tambahan.
 2. Buka alamat laptop yang dicetak di Terminal (di Mac juga bisa `https://localhost:3000/?k=...`). Peringatan sertifikat -> **Lanjutkan**.
-3. **Upload file .xlsb** -> otomatis terbuka di Excel, datanya tampil di tabel (diperbarui otomatis).
-4. Tekan **Scan** -> muncul QR halaman HP. Scan QR dengan kamera HP (Wi-Fi yang sama).
+3. **Upload file .xlsb** -> otomatis terbuka di Excel, datanya tampil di tabel (diperbarui otomatis). Pairing HP juga bisa dilakukan sebelum workbook dibuka.
+4. Tekan **Scan** (atau **QR & kode HP** jika workbook belum dibuka) -> muncul QR halaman HP. Scan QR dengan kamera HP (Wi-Fi yang sama).
 5. Di web laptop tekan **Buat kode** -> muncul **kode 6 digit** (sekali pakai, berlaku 10 menit). Di HP hanya ada kolom input kode: ketik kode itu -> **Hubungkan**.
 6. Di HP: **Scan untuk Input**. (**Cek Kategori Box** = masih maintenance.)
 

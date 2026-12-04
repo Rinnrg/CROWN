@@ -63,7 +63,7 @@ export default function Desktop() {
     } catch (e) {
       const m = (e as Error).message;
       setErr(m);
-      if (m.startsWith("Kunci salah")) setNeedKey(true);
+      if (e instanceof Error && /kunci/i.test(m)) setNeedKey(true);
     }
   }, [loadTable]);
 
@@ -168,6 +168,44 @@ export default function Desktop() {
   }
 
   const connected = !!st?.connected;
+  const scanPanel = showScan && st ? (
+    <div className="card">
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        {qr ? <img className="qr" src={qr} alt="QR halaman HP" /> : <div className="qr" />}
+        <div className="grow">
+          <h2>Sambungkan HP</h2>
+          <ol className="small" style={{ paddingLeft: 18, margin: "0 0 10px" }}>
+            <li>HP dan laptop di Wi-Fi yang sama.</li>
+            <li>Scan QR ini dengan kamera HP (atau buka link di bawah). Bila ada peringatan sertifikat, pilih <b>Lanjutkan</b>.</li>
+            <li>Tekan <b>Buat kode</b>, lalu ketik 6 digit kode itu di HP.</li>
+          </ol>
+          <div className="row">
+            <input readOnly className="grow small" value={link} onFocus={(e) => e.target.select()} />
+            <button className="btn ghost" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Tersalin ✓" : "Salin"}</button>
+          </div>
+          {alts.length > 0 && <div className="small mut">HP tidak bisa membuka? Coba alamat lain: {alts.map((a) => <code key={a} style={{ marginRight: 8 }}>{a}</code>)}</div>}
+          <div style={{ margin: "12px 0", textAlign: "center" }}>
+            {code ? (
+              <>
+                <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: 8 }}>{code.value.slice(0, 3)} {code.value.slice(3)}</div>
+                <div className="small mut">sekali pakai · berlaku {Math.max(0, Math.floor((code.exp - now) / 60000))}:{String(Math.max(0, Math.floor(((code.exp - now) % 60000) / 1000))).padStart(2, "0")}</div>
+                <button className="btn ghost" style={{ marginTop: 6 }} onClick={makeCode}>Buat kode baru</button>
+              </>
+            ) : (
+              <button className="btn green" onClick={makeCode}>🔑 Buat kode</button>
+            )}
+          </div>
+          <div className="row">
+            <span className={`pill ${st.phoneOnline ? "ok" : ""}`}>{st.phoneOnline ? "HP terhubung ✓" : st.paired ? `${st.paired} HP terpasang (tidak aktif)` : "Menunggu HP…"}</span>
+            {st.paired > 0 && <button className="btn ghost" onClick={revokePhones}>Putuskan semua HP</button>}
+            <a className="btn ghost" href={link || "/phone"} target="_blank" rel="noreferrer">Scan di perangkat ini</a>
+            <button className="btn ghost" onClick={() => setShowScan(false)}>Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="wrap">
       <h1>Scan Indexing {st?.mode === "demo" && <span className="pill">MODE DEMO</span>}</h1>
@@ -176,7 +214,7 @@ export default function Desktop() {
       {(remoteSite || agentUrlSaved) && (
         <div className="card">
           <h2>Hubungkan Excel di laptop ini</h2>
-          <div className="small mut">Jalankan <code>npm run dev</code> di laptop yang Excel-nya akan dipakai. Masukkan HTTPS agent address dan kunci yang dicetak di Terminal. Pastikan agent mengizinkan origin website Vercel Anda.</div>
+          <div className="small mut">Jalankan agent di laptop yang Excel-nya akan dipakai. Launcher Windows akan mengisi alamat dan key otomatis; jika menjalankan manual, masukkan HTTPS agent address dan kunci dari Terminal. Origin website Vercel harus diizinkan.</div>
           <div className="row" style={{ marginTop: 8 }}>
             <input className="grow" value={agentUrlIn} onChange={(e) => setAgentUrlIn(e.target.value)} placeholder="https://192.168.1.25:3000" autoCapitalize="off" autoCorrect="off" />
             <input className="grow" type="password" value={agentKeyIn} onChange={(e) => setAgentKeyIn(e.target.value)} placeholder="Kunci agent (.scan_key)" autoCapitalize="off" autoCorrect="off" />
@@ -186,7 +224,33 @@ export default function Desktop() {
         </div>
       )}
 
-      {needKey && (
+      {remoteSite && !agentUrlSaved && (
+        <div className="card">
+          <b>Agent lokal belum tersambung.</b>
+          <div className="small mut">QR dan kode pairing dibuat oleh agent di laptop Excel, jadi belum bisa muncul sampai agent berjalan dan berhasil dihubungkan. Gunakan launcher Windows atau isi alamat agent dan key di atas.</div>
+        </div>
+      )}
+
+      {remoteSite && agentUrlSaved && !st && (
+        <div className="card">
+          <b>Belum bisa menghubungi agent.</b>
+          <div className="small mut">Pastikan agent masih berjalan, alamatnya benar, key sesuai dengan laptop ini, dan browser sudah menerima sertifikat HTTPS agent.</div>
+        </div>
+      )}
+
+      {st && !connected && (
+        <div className="card">
+          <div className="row">
+            <div className="grow">
+              <b>Agent tersambung; workbook belum dibuka.</b>
+              <div className="small mut">Anda sudah bisa menampilkan QR dan membuat kode untuk menghubungkan HP.</div>
+            </div>
+            <button className="btn" onClick={openScan}>📷 QR &amp; kode HP</button>
+          </div>
+        </div>
+      )}
+
+      {needKey && !remoteSite && (
         <div className="card">
           <h2>Kunci akses</h2>
           <div className="small mut">Kunci tampil di Terminal tempat <code>npm run dev</code> dijalankan (setelah <code>?k=</code>), atau di file <code>.scan_key</code>.</div>
@@ -214,7 +278,7 @@ export default function Desktop() {
         </div>
       )}
 
-      {(!connected || showUp) && (
+      {(!remoteSite || (agentUrlSaved && st)) && (!connected || showUp) && (
         <div className="card">
           <h2>1. Upload file Excel (.xlsb)</h2>
           <div className="row">
@@ -233,6 +297,8 @@ export default function Desktop() {
         </div>
       )}
 
+      {scanPanel}
+
       {connected && (
         <>
           <div className="card">
@@ -248,44 +314,6 @@ export default function Desktop() {
               <button className="btn ghost" onClick={() => setShowUp(true)}>Ganti file</button>
             </div>
           </div>
-
-          {showScan && (
-            <div className="card">
-              <div className="row" style={{ alignItems: "flex-start" }}>
-                {qr ? <img className="qr" src={qr} alt="QR halaman HP" /> : <div className="qr" />}
-                <div className="grow">
-                  <h2>Sambungkan HP</h2>
-                  <ol className="small" style={{ paddingLeft: 18, margin: "0 0 10px" }}>
-                    <li>HP dan laptop di Wi-Fi yang sama.</li>
-                    <li>Scan QR ini dengan kamera HP (atau buka link di bawah). Bila ada peringatan sertifikat, pilih <b>Lanjutkan</b>.</li>
-                    <li>Tekan <b>Buat kode</b>, lalu ketik 6 digit kode itu di HP.</li>
-                  </ol>
-                  <div className="row">
-                    <input readOnly className="grow small" value={link} onFocus={(e) => e.target.select()} />
-                    <button className="btn ghost" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Tersalin ✓" : "Salin"}</button>
-                  </div>
-                  {alts.length > 0 && <div className="small mut">HP tidak bisa membuka? Coba alamat lain: {alts.map((a) => <code key={a} style={{ marginRight: 8 }}>{a}</code>)}</div>}
-                  <div style={{ margin: "12px 0", textAlign: "center" }}>
-                    {code ? (
-                      <>
-                        <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: 8 }}>{code.value.slice(0, 3)} {code.value.slice(3)}</div>
-                        <div className="small mut">sekali pakai · berlaku {Math.max(0, Math.floor((code.exp - now) / 60000))}:{String(Math.max(0, Math.floor(((code.exp - now) % 60000) / 1000))).padStart(2, "0")}</div>
-                        <button className="btn ghost" style={{ marginTop: 6 }} onClick={makeCode}>Buat kode baru</button>
-                      </>
-                    ) : (
-                      <button className="btn green" onClick={makeCode}>🔑 Buat kode</button>
-                    )}
-                  </div>
-                  <div className="row">
-                    <span className={`pill ${st!.phoneOnline ? "ok" : ""}`}>{st!.phoneOnline ? "HP terhubung ✓" : st!.paired ? `${st!.paired} HP terpasang (tidak aktif)` : "Menunggu HP…"}</span>
-                    {st!.paired > 0 && <button className="btn ghost" onClick={revokePhones}>Putuskan semua HP</button>}
-                    <a className="btn ghost" href="/phone" target="_blank" rel="noreferrer">Scan di perangkat ini</a>
-                    <button className="btn ghost" onClick={() => setShowScan(false)}>Tutup</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
           <div className="card">
             <h2>Data Excel (Data Entry) <span className="small mut">· diperbarui otomatis</span></h2>

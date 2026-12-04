@@ -55,12 +55,26 @@ export function captureKey() {
 
 export async function post<T = AppState>(body: Record<string, unknown>): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (getKey()) headers["X-Key"] = getKey();
-  if (getToken()) headers["X-Phone"] = getToken();
+  if (body.client === "phone") {
+    if (getToken()) headers["X-Phone"] = getToken();
+  } else if (getKey()) {
+    headers["X-Key"] = getKey();
+  }
   const r = await fetch(apiUrl("/api/action"), { method: "POST", headers, body: JSON.stringify(body) });
-  if (r.status === 401) throw new AuthError("Kunci salah. Buka ulang alamat dari Terminal, atau isi kunci akses.");
-  if (r.status === 403) throw new Error("Aksi ini hanya bisa dilakukan dari layar laptop.");
-  if (!r.ok) throw new Error(`Server error ${r.status}`);
+  if (r.status === 401) {
+    throw new AuthError(getAgentUrl()
+      ? "Kunci agent tidak cocok. Hubungkan ulang memakai key dari laptop yang menjalankan agent."
+      : "Kunci akses salah atau sesi HP perlu pairing ulang.");
+  }
+  if (r.status === 403) {
+    const result = await r.json().catch(() => ({})) as { error?: string };
+    if (result.error === "tidak diizinkan untuk HP") throw new Error("Sesi HP mencoba aksi khusus laptop. Hubungkan ulang dari layar laptop.");
+    throw new Error(result.error ?? "Permintaan ditolak oleh server.");
+  }
+  if (!r.ok) {
+    const result = await r.json().catch(() => ({})) as { error?: string };
+    throw new Error(result.error ?? `Server error ${r.status}`);
+  }
   return (await r.json()) as T;
 }
 

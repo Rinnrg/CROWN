@@ -28,7 +28,7 @@ export function authLevel(req: Request): Level {
   const given = req.headers.get("x-key") ?? url.searchParams.get("k") ?? "";
   const a = Buffer.from(given);
   const b = Buffer.from(getKey());
-  if (given && a.length === b.length && crypto.timingSafeEqual(a, b)) return "admin";
+  if (given) return a.length === b.length && crypto.timingSafeEqual(a, b) ? "admin" : null;
   if (isPhoneToken(req.headers.get("x-phone"))) return "phone";
   return null;
 }
