@@ -105,8 +105,8 @@ Cara termudah adalah memasang agent otomatis satu kali menggunakan installer Mac
 
    Jika memakai domain sendiri, gunakan domain itu. Beberapa origin dipisahkan koma. Restart server setelah mengubah file ini.
 3. Jalankan `npm run dev` pada laptop tersebut. Biarkan terminal dan Excel tetap terbuka. Izinkan Node.js pada Windows Firewall untuk jaringan **Private**.
-4. Di website Vercel, isi alamat agent HTTPS yang dicetak terminal (contoh `https://192.168.1.25:3000`) dan kunci yang ditampilkan terminal / tersimpan di `.scan_key`, lalu tekan **Hubungkan**. Alamat dan kunci disimpan di browser laptop itu saja.
-5. Pertama kali, buka alamat HTTPS agent langsung pada setiap perangkat (laptop dan HP) dan lanjutkan peringatan sertifikat lokal agar browser menerima sertifikat agent. Setelah itu kembali ke website Vercel. PC dan HP harus terhubung ke jaringan yang sama; QR pairing akan membawa alamat agent ke HP.
+4. Di website Vercel pada Mac yang sama, alamat agent adalah `https://localhost:3000`; pada Windows gunakan alamat IP yang dicetak agent. Launcher otomatis mengisi alamat dan key. Jika menghubungkan manual, isi alamat tersebut dan key dari `.scan_key`, lalu tekan **Hubungkan**. Alamat dan key disimpan di browser laptop itu saja.
+5. Pertama kali, buka `https://localhost:3000/api/action` di browser Mac (atau alamat IP agent di Windows) dan lanjutkan peringatan sertifikat lokal. Kembali ke Vercel dan refresh. Laptop dan HP harus berada di jaringan yang sama; QR pairing akan memakai alamat LAN agent untuk HP.
 
 #### Agent otomatis saat login (Mac dan Windows)
 

@@ -71,7 +71,7 @@ if (process.env.SCAN_FRONTEND_URL) {
   try {
     const frontend = new URL(process.env.SCAN_FRONTEND_URL);
     if (frontend.protocol !== "https:") throw new Error("URL website harus HTTPS.");
-    frontend.searchParams.set("agent", `https://${ip}:${PORT}`);
+    frontend.searchParams.set("agent", `https://${desktopHost}:${PORT}`);
     frontend.searchParams.delete("k");
     frontend.hash = new URLSearchParams({ k: key }).toString();
     frontendLink = frontend.toString();
@@ -82,10 +82,10 @@ if (process.env.SCAN_FRONTEND_URL) {
 }
 
 console.log("\n" + "=".repeat(64));
-if (frontendLink) console.log("Alamat agent: https://" + ip + ":" + PORT);
+if (frontendLink) console.log("Alamat agent untuk browser laptop: https://" + desktopHost + ":" + PORT);
 else console.log("Alamat web LAPTOP (buka di browser):\n\n   " + desktop + "\n");
 console.log("Sambungkan HP: di web laptop tekan Scan -> Buat kode, lalu ketik kode 6 digit di HP.");
-console.log("Halaman HP: " + phone + "   (QR-nya juga ada di web laptop)");
+console.log("Alamat LAN HP: https://" + ip + ":" + PORT + "   ·   halaman HP: " + phone);
 if (lanList.length > 1) console.log("Alamat lain bila HP tidak bisa membuka: " + lanList.slice(1).map((x) => `https://${x}:${PORT}/phone`).join("  "));
 console.log("");
 if (frontendLink) console.log("Key unik tersimpan lokal dan akan dibawa langsung ke browser; tidak dicatat di log.");
