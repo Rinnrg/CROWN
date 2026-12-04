@@ -50,7 +50,10 @@ function cropToFocusArea(src: Source, displayAspect: number): Source {
 export default function Scanner({ expect, patterns, live, busy, onAuto, onPick }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraAttempt = useRef(0);
+  const startingRef = useRef(false);
   const [on, setOn] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [err, setErr] = useState("");
   const [status, setStatus] = useState("");
   const [working, setWorking] = useState(false);
@@ -63,40 +66,80 @@ export default function Scanner({ expect, patterns, live, busy, onAuto, onPick }
   const workingRef = useRef(false);
   workingRef.current = working;
 
-  const stopCamera = useCallback(() => {
+  const stopCamera = useCallback((updateState = true) => {
+    cameraAttempt.current += 1;
+    startingRef.current = false;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
-    setOn(false);
+    if (updateState) {
+      setOn(false);
+      setStarting(false);
+    }
   }, []);
 
   async function startCamera() {
+    if (startingRef.current || streamRef.current) return;
     setErr("");
     if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
       setErr("Kamera langsung butuh HTTPS. Pakai tombol 'Foto dari kamera HP' di bawah (tetap bisa).");
       return;
     }
+    const attempt = ++cameraAttempt.current;
+    startingRef.current = true;
+    setStarting(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      if (attempt !== cameraAttempt.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
-      const v = videoRef.current!;
+      const v = videoRef.current;
+      if (!v) throw new Error("Pratinjau kamera belum siap.");
       v.srcObject = stream;
+      setOn(true);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (attempt !== cameraAttempt.current) return;
       await v.play();
+      if (attempt !== cameraAttempt.current) return;
       try {
         await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] });
       } catch {
         /* tidak semua perangkat mendukung */
       }
-      setOn(true);
       localStorage.setItem("camOk", "1");
     } catch (e) {
-      setErr(`Kamera gagal: ${e}. Izinkan kamera di browser, atau pakai 'Foto dari kamera HP'.`);
+      if (attempt === cameraAttempt.current) {
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        if (videoRef.current) videoRef.current.srcObject = null;
+        localStorage.removeItem("camOk");
+        setOn(false);
+        const error = e instanceof Error ? e : new Error(String(e));
+        if (error.name === "AbortError") {
+          setErr("Permintaan kamera dibatalkan browser. Ketuk Nyalakan kamera lagi; jika berulang, tutup aplikasi lain yang memakai kamera.");
+        } else if (error.name === "NotAllowedError" || error.name === "SecurityError") {
+          setErr("Izin kamera ditolak. Izinkan akses kamera untuk situs ini di pengaturan browser, lalu coba lagi.");
+        } else if (error.name === "NotFoundError") {
+          setErr("Kamera tidak ditemukan pada perangkat ini. Gunakan tombol 'Foto dari kamera HP'.");
+        } else if (error.name === "NotReadableError") {
+          setErr("Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut, lalu coba lagi.");
+        } else {
+          setErr(`Kamera gagal (${error.name || "Error"}): ${error.message}. Coba lagi atau gunakan 'Foto dari kamera HP'.`);
+        }
+      }
+    } finally {
+      if (attempt === cameraAttempt.current) {
+        startingRef.current = false;
+        setStarting(false);
+      }
     }
   }
 
   useEffect(() => {
     if (localStorage.getItem("camOk") === "1") void startCamera();
-    return () => stopCamera();
+    return () => stopCamera(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -207,7 +250,7 @@ export default function Scanner({ expect, patterns, live, busy, onAuto, onPick }
       </div>
       <div className="row" style={{ marginTop: 6 }}>
         <button className="btn grow" disabled={working || busy} onClick={shoot}>{working ? "Memproses…" : label}</button>
-        <button className={on ? "btn gray" : "btn green"} onClick={on ? stopCamera : startCamera}>{on ? "Matikan kamera" : "Nyalakan kamera"}</button>
+        <button className={on ? "btn gray" : "btn green"} onClick={() => { if (starting || on) stopCamera(); else void startCamera(); }}>{starting ? "Batalkan" : on ? "Matikan kamera" : "Nyalakan kamera"}</button>
       </div>
       <div className="row">
         <button className="btn ghost grow" disabled={working} onClick={() => fileRef.current?.click()}>🖼 Foto dari kamera HP / galeri</button>
