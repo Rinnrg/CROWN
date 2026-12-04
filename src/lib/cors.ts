@@ -1,5 +1,26 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DATA_DIR } from "./config";
+
+export function buildAllowedOrigins(envOrigins: string | undefined, configuredOrigin?: string) {
+  const origins = new Set((envOrigins ?? "").split(",").map((origin) => origin.trim()).filter(Boolean));
+  if (configuredOrigin) {
+    const url = new URL(configuredOrigin);
+    if (url.protocol !== "https:" || !/^\/?$/.test(url.pathname) || url.search || url.hash) {
+      throw new Error("data/vercel-url.txt harus berisi origin HTTPS Vercel saja.");
+    }
+    origins.add(url.origin);
+  }
+  return origins;
+}
+
 const allowedOrigins = () =>
-  new Set((process.env.SCAN_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean));
+  buildAllowedOrigins(
+    process.env.SCAN_ALLOWED_ORIGINS,
+    fs.existsSync(path.join(DATA_DIR, "vercel-url.txt"))
+      ? fs.readFileSync(path.join(DATA_DIR, "vercel-url.txt"), "utf8").trim() || undefined
+      : undefined,
+  );
 
 export function isAllowedRequestOrigin(req: Request) {
   const origin = req.headers.get("origin");

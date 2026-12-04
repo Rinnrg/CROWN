@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { corsOptions, corsResponse, isAllowedRequestOrigin } from "../src/lib/cors";
+import { buildAllowedOrigins, corsOptions, corsResponse, isAllowedRequestOrigin } from "../src/lib/cors";
 
 async function main() {
+  assert.equal(buildAllowedOrigins(undefined, "https://crownindonesia.vercel.app").has("https://crownindonesia.vercel.app"), true);
+  assert.throws(() => buildAllowedOrigins(undefined, "http://crownindonesia.vercel.app"));
+
   process.env.SCAN_ALLOWED_ORIGINS = "https://crown.vercel.app, https://preview.crown.example";
   const allowed = new Request("https://192.168.1.25:3000/api/action", {
     method: "OPTIONS",
