@@ -108,7 +108,11 @@ Deploy repository ini ke Vercel seperti aplikasi Next.js biasa (build command `n
 
 #### Menjalankan tanpa mengetik perintah di terminal (Windows)
 
-Setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.vbs`. Pertama kali, launcher meminta alamat Vercel dan memasang dependency secara otomatis; berikutnya launcher langsung menjalankan agent secara tersembunyi, membuat key unik yang tersimpan di `.scan_key`, lalu membuka website Vercel dengan alamat agent dan key. Key dibawa dalam fragmen URL (tidak dikirim ke Vercel) dan dihapus dari address bar setelah disimpan lokal di browser. Jangan salin file `.scan_key` ke laptop lain jika tiap laptop perlu key berbeda. Gunakan `Stop-Scan-Indexing.vbs` untuk menghentikan agent. Log startup tersedia di `data/agent.log` dan tidak mencatat key.
+**Mac:** setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.command`. Masukkan alamat production Vercel saat diminta. Launcher memasang dependency bila diperlukan, menjalankan agent, lalu membuka Vercel dengan alamat agent dan key unik Mac ini. Terminal terbuka otomatis; tekan Ctrl+C di sana untuk menghentikan agent.
+
+**Windows:** setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.vbs`. Pertama kali, launcher meminta alamat Vercel dan memasang dependency secara otomatis; berikutnya launcher menjalankan agent secara tersembunyi, membuat key unik yang tersimpan di `.scan_key`, lalu membuka website Vercel dengan alamat agent dan key. Gunakan `Stop-Scan-Indexing.vbs` untuk menghentikan agent. Log startup tersedia di `data/agent.log`.
+
+Pada kedua sistem, key dibawa dalam fragmen URL (tidak dikirim ke Vercel) dan dihapus dari address bar setelah disimpan lokal di browser. Jangan salin file `.scan_key` ke laptop lain jika tiap laptop perlu key berbeda. Membuka link Vercel saja tidak menjalankan agent; agent harus aktif selama Excel dipakai.
 
 Launcher ini menggantikan kebutuhan mengetik `npm run dev`, tetapi agent tetap berjalan di laptop sepanjang Excel digunakan. Node.js, Excel desktop, jaringan yang mengizinkan koneksi LAN, serta persetujuan sertifikat lokal tetap diperlukan.
 
