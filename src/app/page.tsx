@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { captureKey, getKey, post, type AppState, type Msg, type TableRow } from "@/lib/client";
+import { apiUrl, captureKey, getAgentUrl, getKey, post, saveAgentConnection, type AppState, type Msg, type TableRow } from "@/lib/client";
 import type { Check } from "@/lib/engine";
 
 function mergeLogs(current: Msg[], incoming: Msg[]) {
@@ -34,6 +34,10 @@ export default function Desktop() {
   const [now, setNow] = useState(Date.now());
   const pairedAtCreate = useRef(0);
   const [keyIn, setKeyIn] = useState("");
+  const [agentUrlIn, setAgentUrlIn] = useState("");
+  const [agentKeyIn, setAgentKeyIn] = useState("");
+  const [agentUrlSaved, setAgentUrlSaved] = useState("");
+  const [remoteSite, setRemoteSite] = useState(false);
   const [newRow, setNewRow] = useState<number | null>(null);
   const version = useRef(-1), lastId = useRef(0), prevTop = useRef<number | null>(null);
   const [log, setLog] = useState<Msg[]>([]);
@@ -47,6 +51,9 @@ export default function Desktop() {
   }, []);
 
   const poll = useCallback(async () => {
+    const host = typeof location === "undefined" ? "localhost" : location.hostname;
+    const isLocalHost = /^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(host);
+    if (!isLocalHost && !getAgentUrl()) return;
     try {
       const s = await post({ action: "state", client: "desktop", since: lastId.current });
       setSt(s); setErr(""); setNeedKey(false);
@@ -62,10 +69,28 @@ export default function Desktop() {
 
   useEffect(() => {
     captureKey();
+    setAgentUrlIn(getAgentUrl());
+    setAgentUrlSaved(getAgentUrl());
+    setAgentKeyIn(getKey());
+    const host = location.hostname;
+    setRemoteSite(!/^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(host));
     void poll();
     const id = setInterval(poll, 2000);
     return () => clearInterval(id);
   }, [poll]);
+
+  function connectAgent() {
+    try {
+      saveAgentConnection(agentUrlIn, agentKeyIn);
+      setAgentUrlIn(getAgentUrl());
+      setAgentUrlSaved(getAgentUrl());
+      setErr("");
+      setNeedKey(false);
+      void poll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   // kode sekali pakai: hilang begitu dipakai HP atau kedaluwarsa
@@ -98,9 +123,15 @@ export default function Desktop() {
     setShowScan(true);
     try {
       const { url, alternatives } = await post<{ url: string; alternatives: string[] }>({ action: "link" });
-      setLink(url); setAlts(alternatives ?? []);
+      const phoneLink = (agentEndpoint: string) => {
+        const page = new URL("/phone", location.origin);
+        page.searchParams.set("agent", new URL(agentEndpoint).origin);
+        return page.toString();
+      };
+      setLink(phoneLink(url));
+      setAlts((alternatives ?? []).map(phoneLink));
       const QR = await import("qrcode");
-      setQr(await QR.toDataURL(url, { margin: 1, width: 440 }));
+      setQr(await QR.toDataURL(phoneLink(url), { margin: 1, width: 440 }));
     } catch (e) { setErr((e as Error).message); }
   }
 
@@ -108,7 +139,7 @@ export default function Desktop() {
     if (!file) return setUpMsg("Pilih file .xlsb dulu.");
     if (!/\.(xlsb|xlsx|xlsm)$/i.test(file.name)) return setUpMsg("File harus .xlsb / .xlsx / .xlsm");
     const x = new XMLHttpRequest();
-    x.open("POST", `/api/upload?name=${encodeURIComponent(file.name)}&fresh=${fresh ? 1 : 0}&since=${lastId.current}`);
+    x.open("POST", apiUrl(`/api/upload?name=${encodeURIComponent(file.name)}&fresh=${fresh ? 1 : 0}&since=${lastId.current}`));
     x.setRequestHeader("X-Key", getKey());
     setProg(0);
     x.upload.onprogress = (e) => {
@@ -140,6 +171,19 @@ export default function Desktop() {
     <div className="wrap">
       <h1>Scan Indexing {st?.mode === "demo" && <span className="pill">MODE DEMO</span>}</h1>
       {err && <div className="note err">{err}</div>}
+
+      {(remoteSite || agentUrlSaved) && (
+        <div className="card">
+          <h2>Hubungkan Excel di laptop ini</h2>
+          <div className="small mut">Jalankan <code>npm run dev</code> di laptop yang Excel-nya akan dipakai. Masukkan HTTPS agent address dan kunci yang dicetak di Terminal. Pastikan agent mengizinkan origin website Vercel Anda.</div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <input className="grow" value={agentUrlIn} onChange={(e) => setAgentUrlIn(e.target.value)} placeholder="https://192.168.1.25:3000" autoCapitalize="off" autoCorrect="off" />
+            <input className="grow" type="password" value={agentKeyIn} onChange={(e) => setAgentKeyIn(e.target.value)} placeholder="Kunci agent (.scan_key)" autoCapitalize="off" autoCorrect="off" />
+            <button className="btn" disabled={!agentUrlIn.trim() || !agentKeyIn.trim()} onClick={connectAgent}>Hubungkan</button>
+          </div>
+          <div className="small mut" style={{ marginTop: 6 }}>Agent: {agentUrlSaved || "belum terhubung"} · key dan alamat hanya disimpan di browser ini.</div>
+        </div>
+      )}
 
       {needKey && (
         <div className="card">
@@ -197,7 +241,7 @@ export default function Desktop() {
                 <div className="small mut">{total} baris terisi · sesi ini: {st!.done} baris · HP: <span className={`pill ${st!.phoneOnline ? "ok" : ""}`}>{st!.phoneOnline ? "terhubung" : "belum terhubung"}</span></div>
               </div>
               <button className="btn" onClick={openScan}>📷 Scan</button>
-              <button className="btn ghost" onClick={() => (location.href = `/api/download?k=${encodeURIComponent(getKey())}`)}>Unduh .xlsb</button>
+              <button className="btn ghost" onClick={() => { const url = new URL(apiUrl("/api/download"), location.href); url.searchParams.set("k", getKey()); location.href = url.toString(); }}>Unduh .xlsb</button>
               <button className="btn ghost" onClick={() => void post({ action: "save" }).then(setSt)}>Simpan</button>
               <button className="btn ghost" disabled={diagBusy} onClick={runDiagnose}>{diagBusy ? "Memeriksa…" : "Cek koneksi Excel"}</button>
               <button className="btn ghost" onClick={() => setShowUp(true)}>Ganti file</button>

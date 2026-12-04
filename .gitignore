@@ -3,6 +3,7 @@ node_modules
 uploads
 .certs
 .scan_key
+.env.local
 data
 next-env.d.ts
 *.tsbuildinfo

@@ -12,6 +12,30 @@ export interface AppState {
 
 export const getKey = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem("k") ?? ""));
 export const getToken = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem("phoneToken") ?? ""));
+export const getAgentUrl = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem("agentUrl") ?? ""));
+
+export function saveAgentConnection(url: string, key: string) {
+  const normalized = new URL(url.trim()).origin;
+  if (!["https:", "http:"].includes(new URL(normalized).protocol)) throw new Error("Alamat agent harus memakai HTTP atau HTTPS.");
+  if (getAgentUrl() !== normalized) localStorage.removeItem("phoneToken");
+  localStorage.setItem("agentUrl", normalized);
+  localStorage.setItem("k", key.trim());
+}
+
+export function captureAgent() {
+  const url = new URL(location.href);
+  const agent = url.searchParams.get("agent");
+  if (!agent) return;
+  try {
+    localStorage.setItem("agentUrl", new URL(agent).origin);
+    url.searchParams.delete("agent");
+    history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    throw new Error("Alamat agent pada tautan tidak valid.");
+  }
+}
+
+export const apiUrl = (path: string) => `${getAgentUrl()}${path}`;
 
 /** 401 = belum terautentikasi (laptop: kunci salah; HP: belum pairing / sesi dicabut). */
 export class AuthError extends Error {}
@@ -29,7 +53,7 @@ export async function post<T = AppState>(body: Record<string, unknown>): Promise
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (getKey()) headers["X-Key"] = getKey();
   if (getToken()) headers["X-Phone"] = getToken();
-  const r = await fetch("/api/action", { method: "POST", headers, body: JSON.stringify(body) });
+  const r = await fetch(apiUrl("/api/action"), { method: "POST", headers, body: JSON.stringify(body) });
   if (r.status === 401) throw new AuthError("Kunci salah. Buka ulang alamat dari Terminal, atau isi kunci akses.");
   if (r.status === 403) throw new Error("Aksi ini hanya bisa dilakukan dari layar laptop.");
   if (!r.ok) throw new Error(`Server error ${r.status}`);
@@ -38,7 +62,7 @@ export async function post<T = AppState>(body: Record<string, unknown>): Promise
 
 /** HP: tukar kode 6 digit dari layar laptop dengan token sesi. */
 export async function pair(code: string): Promise<void> {
-  const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+  const r = await fetch(apiUrl("/api/pair"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
   if (!r.ok || !j.token) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
   localStorage.setItem("phoneToken", j.token);

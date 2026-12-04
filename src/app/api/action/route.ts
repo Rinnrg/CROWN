@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { corsJson, corsOptions, isAllowedRequestOrigin } from "@/lib/cors";
 import { authLevel } from "@/lib/auth";
 import { lanCandidates, lanIp } from "@/lib/net";
 import { activeCode, createCode, pairedCount, revokeAll } from "@/lib/pairing";
@@ -25,25 +25,30 @@ function phoneUrls(req: Request): { url: string; alternatives: string[] } {
 }
 
 export async function POST(req: Request) {
+  if (!isAllowedRequestOrigin(req)) return corsJson(req, { error: "Origin tidak diizinkan." }, { status: 403, headers: NO_STORE });
   const level = authLevel(req);
-  if (!level) return NextResponse.json({ error: "belum terautentikasi" }, { status: 401, headers: NO_STORE });
+  if (!level) return corsJson(req, { error: "belum terautentikasi" }, { status: 401, headers: NO_STORE });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "state");
-  if (level === "phone" && !PHONE_ACTIONS.has(action)) return NextResponse.json({ error: "tidak diizinkan untuk HP" }, { status: 403, headers: NO_STORE });
+  if (level === "phone" && !PHONE_ACTIONS.has(action)) return corsJson(req, { error: "tidak diizinkan untuk HP" }, { status: 403, headers: NO_STORE });
   if (level === "phone") body.client = "phone";
   const s = getSession();
 
-  if (action === "link") return NextResponse.json(phoneUrls(req), { headers: NO_STORE });
-  if (action === "pair_create") return NextResponse.json({ ...createCode(), paired: pairedCount() }, { headers: NO_STORE });
-  if (action === "pair_status") return NextResponse.json({ active: activeCode(), paired: pairedCount() }, { headers: NO_STORE });
+  if (action === "link") return corsJson(req, phoneUrls(req), { headers: NO_STORE });
+  if (action === "pair_create") return corsJson(req, { ...createCode(), paired: pairedCount() }, { headers: NO_STORE });
+  if (action === "pair_status") return corsJson(req, { active: activeCode(), paired: pairedCount() }, { headers: NO_STORE });
   if (action === "pair_revoke") {
     revokeAll();
-    return NextResponse.json({ ok: true, paired: 0 }, { headers: NO_STORE });
+    return corsJson(req, { ok: true, paired: 0 }, { headers: NO_STORE });
   }
-  if (action === "diagnose") return NextResponse.json({ checks: await s.run(() => s.diagnose()) }, { headers: NO_STORE });
+  if (action === "diagnose") return corsJson(req, { checks: await s.run(() => s.diagnose()) }, { headers: NO_STORE });
   if (action === "table") {
     const rows = await s.run(() => s.tableRows().catch(() => []));
-    return NextResponse.json({ rows: rows.slice(0, 300), total: rows.length, version: s.dataVersion }, { headers: NO_STORE });
+    return corsJson(req, { rows: rows.slice(0, 300), total: rows.length, version: s.dataVersion }, { headers: NO_STORE });
   }
-  return NextResponse.json(await s.act(action, body), { headers: NO_STORE });
+  return corsJson(req, await s.act(action, body), { headers: NO_STORE });
+}
+
+export function OPTIONS(req: Request) {
+  return corsOptions(req);
 }

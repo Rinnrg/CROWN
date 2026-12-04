@@ -90,8 +90,25 @@ Setiap langkah punya tombol **Input manual** (CIF otomatis berformat 3 digit-6 d
 
 ## Deploy ke website
 
-Penulisan ke `.xlsb` dilakukan oleh **Excel desktop yang terbuka di PC server (Mac atau Windows)**, jadi server harus berjalan di PC itu
-(sheet CIF berisi >1 juta baris; menulis ulang .xlsb di server cloud tidak realistis dan berisiko merusak file).
+Deploy repository ini ke Vercel seperti aplikasi Next.js biasa (build command `npm run build`). Build Vercel yang dikirim sudah berhasil; baris `Deploying outputs...` berarti Vercel mulai menerbitkan hasil build. Vercel menjadi antarmuka, tetapi tidak dapat mengakses Excel lokal. Untuk memakai Excel lokal dari website Vercel, setiap laptop yang akan menulis workbook harus menjalankan **agent lokal** (server aplikasi ini) bersama Excel desktop. Workbook tetap di laptop; browser berkomunikasi langsung dengan agent, bukan mengunggah workbook ke API Vercel.
+
+### Pasang agent di laptop yang memakai Excel
+
+1. Pastikan Node.js 20.9+, Microsoft Excel desktop, dan dependensi proyek tersedia di laptop. Jalankan `npm install`.
+2. Buat `.env.local` di folder proyek dan isi origin **production** website Vercel, persis sama dengan alamat browser:
+
+   ```env
+   SCAN_ALLOWED_ORIGINS=https://nama-project-anda.vercel.app
+   ```
+
+   Jika memakai domain sendiri, gunakan domain itu. Beberapa origin dipisahkan koma. Restart server setelah mengubah file ini.
+3. Jalankan `npm run dev` pada laptop tersebut. Biarkan terminal dan Excel tetap terbuka. Izinkan Node.js pada Windows Firewall untuk jaringan **Private**.
+4. Di website Vercel, isi alamat agent HTTPS yang dicetak terminal (contoh `https://192.168.1.25:3000`) dan kunci yang ditampilkan terminal / tersimpan di `.scan_key`, lalu tekan **Hubungkan**. Alamat dan kunci disimpan di browser laptop itu saja.
+5. Pertama kali, buka alamat HTTPS agent langsung pada setiap perangkat (laptop dan HP) dan lanjutkan peringatan sertifikat lokal agar browser menerima sertifikat agent. Setelah itu kembali ke website Vercel. PC dan HP harus terhubung ke jaringan yang sama; QR pairing akan membawa alamat agent ke HP.
+
+Setiap laptop punya agent, workbook, dan daftar pairing sendiri. Perlu jalankan agent di laptop pemilik workbook yang ingin dipakai. Browser modern dapat meminta izin akses jaringan lokal saat website Vercel berkomunikasi dengan agent.
+
+Vercel tetap dapat men-deploy frontend dengan `npm run build`; build yang sukses hanya berarti aplikasi berhasil dikompilasi, bukan berarti Vercel dapat mengontrol Excel lokal.
 
 ```bash
 # Mac / Linux
@@ -107,7 +124,7 @@ npm start
 - Untuk kamera HP di jaringan lokal, gunakan `npm run dev` agar server memakai HTTPS. `npm start` adalah HTTP produksi.
 - Bila perlu akses HTTPS dari internet, arahkan Cloudflare Tunnel / Tailscale Funnel ke `http://localhost:3000`.
 - Pakai **Cloudflare Access** / Tailscale ACL bila diakses di luar jaringan kantor; data ini sensitif.
-- **Vercel/Netlify (serverless) tidak bisa untuk mode Excel**: tidak ada Excel, batas upload ~4,5 MB, disk read-only.
+- **Vercel/Netlify tanpa agent lokal tidak bisa mengontrol Excel**: serverless tidak memiliki Excel desktop dan disk lokalnya tidak persisten. Mode Excel melalui Vercel memerlukan agent lokal seperti langkah di atas.
 - Laptop memakai **kunci admin** (`SCAN_KEY` / `.scan_key`, otomatis ikut di alamat yang dibuka `npm run dev`); HP memakai **kode pairing** dari web laptop. API menolak permintaan tanpa salah satunya.
 
 ## Pengaturan (`scan.config.json`)

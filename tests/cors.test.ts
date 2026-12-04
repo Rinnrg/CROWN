@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { corsOptions, corsResponse, isAllowedRequestOrigin } from "../src/lib/cors";
+
+async function main() {
+  process.env.SCAN_ALLOWED_ORIGINS = "https://crown.vercel.app, https://preview.crown.example";
+  const allowed = new Request("https://192.168.1.25:3000/api/action", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://crown.vercel.app",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,x-key",
+    },
+  });
+  assert.equal(isAllowedRequestOrigin(allowed), true);
+  const preflight = corsOptions(allowed);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "https://crown.vercel.app");
+  assert.match(preflight.headers.get("Access-Control-Allow-Headers") ?? "", /X-Key/);
+
+  const untrusted = new Request("https://192.168.1.25:3000/api/action", {
+    method: "POST",
+    headers: { Origin: "https://attacker.example" },
+  });
+  assert.equal(isAllowedRequestOrigin(untrusted), false);
+  assert.equal(corsOptions(untrusted).status, 403);
+  assert.equal(corsResponse(untrusted, Response.json({ ok: true })).headers.get("Access-Control-Allow-Origin"), null);
+
+  delete process.env.SCAN_ALLOWED_ORIGINS;
+  console.log("agent CORS allowlist OK");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

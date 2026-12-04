@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Scanner from "@/components/Scanner";
-import { AuthError, beep, captureKey, getKey, getToken, maskCif, maskDate, pair, post, type AppState } from "@/lib/client";
+import { AuthError, beep, captureAgent, captureKey, getKey, getToken, maskCif, maskDate, pair, post, type AppState } from "@/lib/client";
 
 export default function Phone() {
   const [st, setSt] = useState<AppState | null>(null);
@@ -42,6 +42,7 @@ export default function Phone() {
   const submit = useCallback((value: string, force = false) => { lastSent.current = value; return act({ action: "wiz_input", value, force }); }, [act]);
 
   useEffect(() => {
+    try { captureAgent(); } catch (e) { setErr((e as Error).message); }
     captureKey();
     setOp(localStorage.getItem("op") ?? "");
     const authed = () => !!getToken() || !!getKey();
