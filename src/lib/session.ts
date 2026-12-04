@@ -403,5 +403,12 @@ export class Session {
 const g = globalThis as unknown as { __scanSession?: Session };
 /** Singleton (tahan hot-reload dev server). */
 export function getSession(): Session {
-  return (g.__scanSession ??= new Session());
+  const session = (g.__scanSession ??= new Session());
+  const backendPrototype =
+    session.kind === "demo" ? MemoryBackend.prototype :
+      session.kind === "excel-windows" ? WindowsExcelBackend.prototype : MacExcelBackend.prototype;
+  if (Object.getPrototypeOf(session.backend) !== backendPrototype) Object.setPrototypeOf(session.backend, backendPrototype);
+  if (Object.getPrototypeOf(session.wizard) !== Wizard.prototype) Object.setPrototypeOf(session.wizard, Wizard.prototype);
+  if (Object.getPrototypeOf(session) !== Session.prototype) Object.setPrototypeOf(session, Session.prototype);
+  return session;
 }

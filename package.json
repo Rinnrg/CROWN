@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "node scripts/start.mjs",
     "demo": "node scripts/demo.mjs",
-    "test": "tsx tests/wizard.test.ts && tsx tests/pairing.test.ts && tsx tests/auth.test.ts && tsx tests/reff.test.ts && tsx tests/vision.test.ts && tsx tests/cors.test.ts",
+    "test": "tsx tests/wizard.test.ts && tsx tests/pairing.test.ts && tsx tests/auth.test.ts && tsx tests/reff.test.ts && tsx tests/vision.test.ts && tsx tests/cors.test.ts && tsx tests/session-hmr.test.ts",
     "test:windows": "tsx tests/windows-backend.test.ts",
     "selftest": "tsx scripts/selftest.ts",
     "test:mac": "PATH=$PWD/tests/fake-bin:$PATH SCAN_BACKEND=mac FAKE_XL_STATE=/tmp/fake_excel.json tsx tests/mac-integration.ts",
