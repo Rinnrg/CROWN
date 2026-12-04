@@ -40,16 +40,17 @@ export default function Desktop() {
   const [remoteSite, setRemoteSite] = useState(false);
   const [newRow, setNewRow] = useState<number | null>(null);
   const [deletingRow, setDeletingRow] = useState<number | null>(null);
-  const version = useRef(-1), lastId = useRef(0), prevTop = useRef<number | null>(null);
+  const [inputRow, setInputRow] = useState<number | null>(null);
+  const version = useRef(-1), lastId = useRef(0), prevLatest = useRef<number | null>(null);
   const lastTableRefresh = useRef(0);
   const [log, setLog] = useState<Msg[]>([]);
 
   const loadTable = useCallback(async () => {
     const r = await post<{ rows: TableRow[]; total: number; version: number }>({ action: "table" });
     setRows(r.rows); setTotal(r.total); version.current = r.version;
-    const top = r.rows[0]?.row ?? null;
-    if (prevTop.current !== null && top !== null && top !== prevTop.current) { setNewRow(top); setTimeout(() => setNewRow(null), 3000); }
-    prevTop.current = top;
+    const latest = [...r.rows].reverse().find((row) => !row.empty)?.row ?? null;
+    if (prevLatest.current !== null && latest !== null && latest !== prevLatest.current) { setNewRow(latest); setTimeout(() => setNewRow(null), 3000); }
+    prevLatest.current = latest;
   }, []);
 
   const poll = useCallback(async () => {
@@ -119,6 +120,23 @@ export default function Desktop() {
       setErr((e as Error).message);
     } finally {
       setDeletingRow(null);
+    }
+  }
+
+  async function inputLine(row: number, no: string) {
+    if (!window.confirm(`Mulai input untuk No. ${no || row}? Jika ada wizard yang sedang berjalan, wizard akan dimulai ulang.`)) return;
+    const needsPair = !st?.paired;
+    setInputRow(row);
+    try {
+      const state = await post<AppState>({ action: "wiz_start", row, since: st?.lastId ?? 0 });
+      const failure = state.msgs.find((message) => message.level === "err");
+      if (failure) { setErr(failure.msg); return; }
+      await poll();
+      if (needsPair) await openScan();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setInputRow(null);
     }
   }
 
@@ -340,23 +358,25 @@ export default function Desktop() {
           </div>
 
           <div className="card">
-            <h2>Data Excel (Data Entry) <span className="small mut">· diperbarui otomatis</span></h2>
+            <h2>Data Excel (Data Entry) <span className="small mut">· terlama di atas · diperbarui otomatis</span></h2>
             <div className="tablewrap">
               <table>
                 <thead><tr>{["Nama Petugas", "No", "No. Folder", "Box Lama", "Box A/B", "Kat.", "CIF / Detail 2", "Nama / Unit", "Tanggal / Periode", "Ori/Copy", "Label", "Aksi"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.row} className={r.row === newRow ? "new" : ""}>
+                    <tr key={r.row} className={`${r.row === newRow ? "new " : ""}${r.empty ? "empty" : ""}`}>
                       <td>{r.operator || "—"}</td><td>{r.no}</td><td>{r.folder}</td><td>{r.boxLama}</td><td>{r.box}</td><td>{r.kategori}</td>
                       <td>{r.cif}</td><td>{r.nama}</td><td>{r.tanggal}</td><td>{r.oriCopy}</td><td>{r.label}</td>
-                      <td><button className="btn red" disabled={deletingRow !== null} onClick={() => void deleteLine(r.row)}>{deletingRow === r.row ? "Menghapus…" : "Hapus"}</button></td>
+                      <td>{r.empty
+                        ? <button className="btn green" disabled={deletingRow !== null || inputRow !== null} onClick={() => void inputLine(r.row, r.no)}>{inputRow === r.row ? "Menyiapkan…" : "Input"}</button>
+                        : <button className="btn red" disabled={deletingRow !== null || inputRow !== null} onClick={() => void deleteLine(r.row)}>{deletingRow === r.row ? "Menghapus…" : "Hapus"}</button>}
+                      </td>
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={12} className="mut">Belum ada baris terisi. Tekan Scan untuk mulai.</td></tr>}
+                  {!total && <tr><td colSpan={12} className="mut">Belum ada baris terisi. Tekan Scan atau Input untuk mulai.</td></tr>}
                 </tbody>
               </table>
             </div>
-            {total > rows.length && <div className="small mut">Menampilkan {rows.length} baris terbaru dari {total}.</div>}
           </div>
         </>
       )}

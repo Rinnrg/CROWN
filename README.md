@@ -20,6 +20,8 @@ npm run dev
 5. Di web laptop tekan **Buat kode** -> muncul **kode 6 digit** (sekali pakai, berlaku 10 menit). Di HP hanya ada kolom input kode: ketik kode itu -> **Hubungkan**.
 6. Di HP: **Scan untuk Input**. (**Cek Kategori Box** = masih maintenance.)
 
+Di tabel web, urutan mengikuti baris Excel: data terlama di atas dan data terbaru di bawah. Baris kosong di antara data tetap ditampilkan; tekan **Input** untuk mengisi baris tersebut. **Hapus** mengosongkan data satu baris dan memulihkan rumus tanpa menggeser baris lain.
+
 Pada Windows, `npm run dev` mengikat server ke alamat LAN yang terdeteksi dan membuat HTTPS melalui Next.js. Izinkan Node.js di Windows Defender Firewall untuk jaringan **Private**; bila diminta di HP, lanjutkan melewati peringatan sertifikat lokal. Pastikan laptop dan HP berada di Wi-Fi yang sama. Excel harus dibuka di PC yang menjalankan server karena PC itu yang menulis workbook.
 
 HP yang sudah terhubung tetap tersambung (tidak perlu kode lagi) sampai laptop menekan **Putuskan semua HP**.

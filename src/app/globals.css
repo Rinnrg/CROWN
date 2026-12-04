@@ -25,6 +25,7 @@ input.big { width:100%; font-size:22px; text-align:center; letter-spacing:1px; }
 table { border-collapse:collapse; width:100%; font-size:13px; white-space:nowrap; }
 th, td { padding:7px 10px; border-bottom:1px solid var(--bd); text-align:left; } th { position:sticky; top:0; background:var(--card); color:var(--mut); font-weight:600; }
 tr.new td { background:#fef9c3; } @media (prefers-color-scheme: dark) { tr.new td { background:#3f3a13; } }
+tr.empty td { color:var(--mut); background:var(--bg); }
 .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv b { color:var(--mut); font-weight:500; } .kv span { font-weight:600; word-break:break-word; }
 .cam-preview { position:relative; width:100%; max-height:260px; overflow:hidden; border-radius:12px; background:#000; }
 .cam-focus { position:absolute; left:5%; top:39%; width:90%; height:22%; border:2px solid #fff; border-radius:8px; box-shadow:0 0 0 999px rgba(0,0,0,.32); pointer-events:none; }

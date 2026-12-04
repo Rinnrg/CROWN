@@ -3,7 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { loadConfig, UPLOAD_DIR, type ScanConfig } from "./config";
-import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type CellWrite, type Level } from "./engine";
+import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type Cell, type CellWrite, type Level } from "./engine";
 import { ExcelBusy, MacExcelBackend } from "./excel-mac";
 import { WindowsExcelBackend } from "./excel-windows";
 import { MemoryBackend } from "./memory";
@@ -19,6 +19,7 @@ export interface Msg {
 
 export interface TableRow {
   row: number;
+  empty: boolean;
   operator: string;
   no: string;
   folder: string;
@@ -53,6 +54,10 @@ function isFormulaTemplate(row: string[]) {
     g.startsWith("=") && h.includes('"INDIVIDUAL"') &&
     i.includes('"ISI MANUAL"') && i.includes('"KOLOM D KOSONG"') &&
     l.includes('"Original"') && m.startsWith("=");
+}
+
+function hasInputData(row: Record<string, Cell>) {
+  return INPUT_COLUMNS.some((column) => norm(row[column]));
 }
 
 export class Session {
@@ -221,8 +226,8 @@ export class Session {
     }
 
     const current = await this.backend.getRow(row);
+    if (!hasInputData(current)) throw new Error(`Baris ${row} kosong; tidak ada data untuk dihapus.`);
     const folder = norm(current.C);
-    if (!folder) throw new Error(`Baris ${row} tidak berisi No. Folder; tidak ada data untuk dihapus.`);
 
     const formulas = await this.backend.formulaRows(start, last);
     const templateIndex = formulas.findIndex(isFormulaTemplate);
@@ -249,7 +254,21 @@ export class Session {
     await this.backend.writeBatch(writes);
     await this.backend.recalc(row);
     this.bump();
-    this.say("info", `Baris ${row} (folder ${folder}) dikosongkan dan rumus dipulihkan.`);
+    this.say("info", `Baris ${row}${folder ? ` (folder ${folder})` : ""} dikosongkan dan rumus dipulihkan.`);
+  }
+
+  async startWizard(target: unknown) {
+    if (target === undefined) {
+      if (this.wizard.targetRow !== null && this.wizard.step === "boxLama" && !Object.keys(this.wizard.draft).length) return;
+      this.wizard.start();
+      return;
+    }
+    if (typeof target !== "number" || !Number.isSafeInteger(target)) throw new Error("Nomor baris input tidak valid.");
+    const last = await this.backend.lastRow();
+    if (target < this.cfg.startRow || target > last) throw new Error(`Baris input harus berada di antara ${this.cfg.startRow} dan ${last}.`);
+    const row = await this.backend.getRow(target);
+    if (hasInputData(row)) throw new Error(`Baris ${target} sudah berisi data; pilih baris kosong.`);
+    this.wizard.start(target);
   }
 
   // ---------- data tabel (untuk layar komputer & riwayat box) ----------
@@ -264,28 +283,30 @@ export class Session {
       if (v) lastFilled = i;
     });
     const rows: TableRow[] = [];
-    if (lastFilled >= 0) {
-      const data = await xl.readRows(start, start + lastFilled);
+    const displayLast = Math.min(lastFilled + 1, colC.length - 1);
+    if (displayLast >= 0) {
+      const data = await xl.readRows(start, start + displayLast);
       data.forEach((r, i) => {
-        if (!norm(r[2])) return;
-        const j = r[9];
+        const values = Object.fromEntries([...COLUMNS].map((column, index) => [column, r[index] ?? null])) as Record<string, Cell>;
+        const empty = !hasInputData(values);
+        const cell = (column: string) => norm(values[column]);
         rows.push({
           row: start + i,
-          operator: norm(r[0]),
-          no: norm(r[1]),
-          folder: norm(r[2]),
-          boxLama: norm(r[3]),
-          box: norm(r[4]),
-          kategori: norm(r[5]),
-          cif: norm(r[7]),
-          nama: norm(r[8]),
-          tanggal: typeof j === "number" && j >= 20000 ? serialToText(j) : norm(j),
-          oriCopy: norm(r[11]),
-          label: norm(r[12]),
+          empty,
+          operator: empty ? "" : cell("A"),
+          no: cell("B"),
+          folder: empty ? "" : cell("C"),
+          boxLama: empty ? "" : cell("D"),
+          box: empty ? "" : cell("E"),
+          kategori: empty ? "" : cell("F"),
+          cif: empty ? "" : cell("H"),
+          nama: empty ? "" : cell("I"),
+          tanggal: empty ? "" : typeof values.J === "number" && values.J >= 20000 ? serialToText(values.J) : cell("J"),
+          oriCopy: empty ? "" : cell("L"),
+          label: empty ? "" : cell("M"),
         });
       });
     }
-    rows.reverse();
     this.cache = { v: this.dataVersion, rows };
     return rows;
   }
@@ -296,7 +317,7 @@ export class Session {
     const add = (v?: string) => v && !out.includes(v) && out.push(v);
     add(this.wizard?.sticky[l === "A" ? "boxA" : "boxB"]);
     try {
-      for (const r of await this.tableRows()) {
+      for (const r of (await this.tableRows()).slice().reverse()) {
         if (r.label.toLowerCase() !== `label ${l.toLowerCase()}`) continue;
         if (!r.box || /^(cek nomor|belum terlabel)/i.test(r.box)) continue;
         add(r.box);
@@ -357,7 +378,7 @@ export class Session {
               w.operator = this.operator;
               break;
             case "wiz_start":
-              w.start();
+              await this.startWizard(body.row);
               break;
             case "wiz_input":
               await w.input(String(body.value ?? ""), !!body.force);

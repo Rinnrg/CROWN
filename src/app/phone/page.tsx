@@ -187,6 +187,7 @@ export default function Phone() {
           <div className="card">
             <h2>{w.title}</h2>
             <div className="small mut">{w.hint}</div>
+            {w.targetRow !== null && <div className="small" style={{ marginTop: 6 }}><span className="pill">Baris Excel {w.targetRow}</span></div>}
             {w.category && w.step !== "category" && <div className="small" style={{ marginTop: 4 }}><span className="pill">Kategori {w.category.n} · Label {w.category.label}</span></div>}
             {notice && <div className={`note ${notice.level === "err" ? "err" : notice.level === "warn" ? "warn" : "ok"}`}>{notice.msg}</div>}
 

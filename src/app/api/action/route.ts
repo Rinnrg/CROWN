@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   }
   if (action === "table") {
     const rows = await s.run(() => s.tableRows(true).catch(() => []));
-    return corsJson(req, { rows: rows.slice(0, 300), total: rows.length, version: s.dataVersion }, { headers: NO_STORE });
+    return corsJson(req, { rows, total: rows.filter((row) => !row.empty).length, version: s.dataVersion }, { headers: NO_STORE });
   }
   return corsJson(req, await s.act(action, body), { headers: NO_STORE });
 }

@@ -42,6 +42,7 @@ export interface CommitResult {
 
 export interface WizardView {
   step: StepKey;
+  targetRow: number | null;
   stepNo: number;
   total: number | null;
   title: string;
@@ -89,6 +90,7 @@ const TITLES: Record<StepKey, [string, string]> = {
 
 export class Wizard {
   step: StepKey = "boxLama";
+  targetRow: number | null = null;
   draft: Draft = {};
   sticky: Sticky = {};
   operator = "";
@@ -136,9 +138,10 @@ export class Wizard {
     this.step = st[st.indexOf(this.step) + 1] ?? "folder";
   }
 
-  start() {
+  start(targetRow?: number) {
     this.draft = {};
     this.step = "boxLama";
+    this.targetRow = targetRow ?? null;
     this.confirm = null;
   }
 
@@ -321,11 +324,18 @@ export class Wizard {
       this.confirm = { msg: `Folder ${folder} sudah ada di baris ${start + dup}. Tetap tambahkan baris baru?`, step: "folder" };
       return this.say("warn", this.confirm.msg);
     }
-    let lastFilled = -1;
-    vals.forEach((value, index) => { if (value) lastFilled = index; });
-    const idx = lastFilled + 1;
-    if (idx >= vals.length) return this.say("err", `Semua baris sampai ${last} sudah terisi. Seret rumus ke bawah dulu, lalu scan ulang.`);
-    const row = start + idx;
+    let row: number;
+    if (this.targetRow !== null) {
+      const idx = this.targetRow - start;
+      if (idx < 0 || idx >= vals.length || vals[idx]) return this.say("err", `Baris ${this.targetRow} tidak lagi kosong. Pilih baris kosong lain.`);
+      row = this.targetRow;
+    } else {
+      let lastFilled = -1;
+      vals.forEach((value, index) => { if (value) lastFilled = index; });
+      const idx = lastFilled + 1;
+      if (idx >= vals.length) return this.say("err", `Semua baris sampai ${last} sudah terisi. Seret rumus ke bawah dulu, lalu scan ulang.`);
+      row = start + idx;
+    }
 
     const originals = await xl.rowFormulas(row);
     const currentFormulas = { ...originals };
@@ -399,6 +409,7 @@ export class Wizard {
       };
       this.last = { row, folder, label, box, warnings, summary: this.summary(row, folder, label, box, nama) };
       this.step = "done";
+      this.targetRow = null;
       this.doneCount += 1;
       const n = this.cfg.autosaveEvery;
       if (n && this.doneCount % n === 0) this.needAutosave = true;
@@ -470,6 +481,7 @@ export class Wizard {
     const recent = step === "boxA" ? await this.recentBoxes("A") : step === "boxB" ? await this.recentBoxes("B") : [];
     return {
       step,
+      targetRow: this.targetRow,
       stepNo: Math.max(1, st.indexOf(step) + 1),
       total: known ? st.length : null,
       title,

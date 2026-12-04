@@ -160,7 +160,26 @@ async function main() {
   assert.ok(changes >= 8);
   noOverwrite();
   await editableCifName();
+  await targetedRowSelection();
   console.log("wizard OK (lookup CIF, nama bisa dikoreksi, rumus tetap dipertahankan bila tidak berubah)");
+}
+
+async function targetedRowSelection() {
+  const xl = new MemoryBackend(12);
+  xl.reset("demo.xlsb");
+  await xl.set("C6", "0002000001");
+  await xl.set("C8", "0002000003");
+  const cats = (await xl.categories()) as Record<number, CategoryInfo>;
+  const w = new Wizard(xl, loadConfig(), () => cats, () => {}, () => {}, async () => []);
+  w.start(7);
+  await w.input("00571772");
+  await w.input("43");
+  await w.skip();
+  await w.skip();
+  await w.input("0002000004");
+  assert.equal(w.last?.row, 7, "wizard menulis ke baris kosong yang dipilih, bukan baris append");
+  assert.equal(await xl.formula("M7"), defaultFormula("M", 7), "rumus label row-target dipertahankan");
+  assert.equal((await xl.getRow(8)).C, "0002000003", "baris lain tidak bergeser atau tertimpa");
 }
 
 async function editableCifName() {

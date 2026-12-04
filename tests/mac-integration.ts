@@ -74,17 +74,35 @@ async function main() {
 
   // 6) tabel dibaca dari "Excel"
   const rows = await s.run(() => s.tableRows());
-  assert.equal(rows.length, 1);
+  assert.equal(rows.length, 2, "baris data diikuti satu baris kosong untuk input berikutnya");
+  assert.equal(rows[0].empty, false);
+  assert.equal(rows[1].empty, true);
   assert.deepEqual([rows[0].row, rows[0].operator, rows[0].folder, rows[0].box, rows[0].cif, rows[0].nama, rows[0].tanggal, rows[0].oriCopy, rows[0].label],
     [5, "Petugas Test", "0002000001", "A-0012", "018-110973", "MR FAHRUROZI MOHAMMAD", "15/03/2024", "Original", "Label A"]);
+  const withGap = xl();
+  const gapCells = withGap.workbooks[s.backend.name].sheets["Data Entry"].cells;
+  gapCells.A7 = "Petugas Lama";
+  gapCells.C7 = "0002000003";
+  fs.writeFileSync(STATE, JSON.stringify(withGap));
+  const ordered = await s.run(() => s.tableRows(true));
+  assert.deepEqual(ordered.map((r) => [r.row, r.no, r.empty]), [[5, "1", false], [6, "2", true], [7, "3", false], [8, "4", true]]);
+  st = await A("wiz_start", { row: 6 });
+  assert.equal(st.wizard.targetRow, 6, "Input mengunci wizard ke baris kosong yang dipilih");
+  await A("wiz_cancel");
+  const restoreGap = xl();
+  delete restoreGap.workbooks[s.backend.name].sheets["Data Entry"].cells.A7;
+  delete restoreGap.workbooks[s.backend.name].sheets["Data Entry"].cells.C7;
+  fs.writeFileSync(STATE, JSON.stringify(restoreGap));
+  await s.run(() => s.tableRows(true));
   const externalEdit = xl();
-  delete externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells.C5;
+  for (const column of "ACDFJ") delete externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells[`${column}5`];
   fs.writeFileSync(STATE, JSON.stringify(externalEdit));
-  assert.equal((await s.run(() => s.tableRows())).length, 1, "cached table stays unchanged without forced refresh");
-  assert.equal((await s.run(() => s.tableRows(true))).length, 0, "forced refresh observes external Excel deletion");
+  assert.equal((await s.run(() => s.tableRows())).length, 2, "cached table stays unchanged without forced refresh");
+  assert.deepEqual((await s.run(() => s.tableRows(true))).map((r) => r.empty), [true], "forced refresh observes external Excel deletion");
+  externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells.A5 = "Petugas Test";
   externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells.C5 = "0002000001";
   fs.writeFileSync(STATE, JSON.stringify(externalEdit));
-  assert.equal((await s.run(() => s.tableRows(true))).length, 1, "forced refresh observes external Excel restoration");
+  assert.deepEqual((await s.run(() => s.tableRows(true))).map((r) => r.empty), [false, true], "forced refresh observes external Excel restoration");
 
   // 7) siklus kedua: CIF tidak ada, Tidak ada (NA / -), undo mengembalikan rumus
   await A("wiz_start"); await A("wiz_reuse"); await A("wiz_reuse"); await A("wiz_reuse"); await A("wiz_reuse");
@@ -98,7 +116,7 @@ async function main() {
   sh = sheet(s);
   assert.ok(!("C6" in sh.cells) && !("F6" in sh.cells) && !("J6" in sh.cells), "undo mengosongkan sel input");
   assert.ok(!Object.keys(sh.formulas ?? {}).some((k) => k.endsWith("6")), "undo mengembalikan rumus baris 6 persis seperti semula: " + Object.keys(sh.formulas ?? {}).join(","));
-  assert.equal((await s.run(() => s.tableRows())).length, 1);
+  assert.equal((await s.run(() => s.tableRows())).length, 2, "baris terisi tetap diikuti placeholder kosong");
 
   // 8) simpan
   await A("save"); assert.ok(JSON.parse(fs.readFileSync(STATE, "utf8")).saves >= 1);
@@ -109,7 +127,7 @@ async function main() {
   for (const column of "ACDFJ") assert.ok(deleted[column] === null || deleted[column] === "", `${column}5 harus kosong`);
   const restored = await s.backend.rowFormulas(5);
   for (const column of "EGHILM") assert.equal(restored[column], defaultFormula(column, 5), `rumus ${column}5 dipulihkan`);
-  assert.equal((await s.run(() => s.tableRows())).length, 0);
+  assert.deepEqual((await s.run(() => s.tableRows())).map((r) => r.empty), [true]);
 
   // 10) file bernama sama sudah terbuka -> pesan jelas, tidak crash
   xl();
