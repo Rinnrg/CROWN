@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiUrl, captureKey, getAgentUrl, getKey, post, saveAgentConnection, type AppState, type Msg, type TableRow } from "@/lib/client";
+import { apiUrl, captureAgent, captureKey, getAgentUrl, getKey, post, saveAgentConnection, type AppState, type Msg, type TableRow } from "@/lib/client";
 import type { Check } from "@/lib/engine";
 
 function mergeLogs(current: Msg[], incoming: Msg[]) {
@@ -68,6 +68,7 @@ export default function Desktop() {
   }, [loadTable]);
 
   useEffect(() => {
+    try { captureAgent(); } catch (e) { setErr((e as Error).message); }
     captureKey();
     setAgentUrlIn(getAgentUrl());
     setAgentUrlSaved(getAgentUrl());

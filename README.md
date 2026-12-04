@@ -106,6 +106,12 @@ Deploy repository ini ke Vercel seperti aplikasi Next.js biasa (build command `n
 4. Di website Vercel, isi alamat agent HTTPS yang dicetak terminal (contoh `https://192.168.1.25:3000`) dan kunci yang ditampilkan terminal / tersimpan di `.scan_key`, lalu tekan **Hubungkan**. Alamat dan kunci disimpan di browser laptop itu saja.
 5. Pertama kali, buka alamat HTTPS agent langsung pada setiap perangkat (laptop dan HP) dan lanjutkan peringatan sertifikat lokal agar browser menerima sertifikat agent. Setelah itu kembali ke website Vercel. PC dan HP harus terhubung ke jaringan yang sama; QR pairing akan membawa alamat agent ke HP.
 
+#### Menjalankan tanpa mengetik perintah di terminal (Windows)
+
+Setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.vbs`. Pertama kali, launcher meminta alamat Vercel dan memasang dependency secara otomatis; berikutnya launcher langsung menjalankan agent secara tersembunyi, membuat key unik yang tersimpan di `.scan_key`, lalu membuka website Vercel dengan alamat agent dan key. Key dibawa dalam fragmen URL (tidak dikirim ke Vercel) dan dihapus dari address bar setelah disimpan lokal di browser. Jangan salin file `.scan_key` ke laptop lain jika tiap laptop perlu key berbeda. Gunakan `Stop-Scan-Indexing.vbs` untuk menghentikan agent. Log startup tersedia di `data/agent.log` dan tidak mencatat key.
+
+Launcher ini menggantikan kebutuhan mengetik `npm run dev`, tetapi agent tetap berjalan di laptop sepanjang Excel digunakan. Node.js, Excel desktop, jaringan yang mengizinkan koneksi LAN, serta persetujuan sertifikat lokal tetap diperlukan.
+
 Setiap laptop punya agent, workbook, dan daftar pairing sendiri. Perlu jalankan agent di laptop pemilik workbook yang ingin dipakai. Browser modern dapat meminta izin akses jaringan lokal saat website Vercel berkomunikasi dengan agent.
 
 Vercel tetap dapat men-deploy frontend dengan `npm run build`; build yang sukses hanya berarti aplikasi berhasil dikompilasi, bukan berarti Vercel dapat mengontrol Excel lokal.

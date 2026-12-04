@@ -40,13 +40,17 @@ export const apiUrl = (path: string) => `${getAgentUrl()}${path}`;
 /** 401 = belum terautentikasi (laptop: kunci salah; HP: belum pairing / sesi dicabut). */
 export class AuthError extends Error {}
 
-/** Ambil ?k= dari alamat (khusus laptop), simpan, lalu bersihkan dari address bar. */
+/** Ambil key dari query lama atau fragmen launcher, simpan, lalu hapus dari address bar. */
 export function captureKey() {
-  const k = new URLSearchParams(location.search).get("k");
-  if (k) {
-    localStorage.setItem("k", k);
-    history.replaceState(null, "", location.pathname);
-  }
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const k = url.searchParams.get("k") ?? fragment.get("k");
+  if (!k) return;
+  localStorage.setItem("k", k);
+  url.searchParams.delete("k");
+  fragment.delete("k");
+  url.hash = fragment.toString();
+  history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
 export async function post<T = AppState>(body: Record<string, unknown>): Promise<T> {

@@ -2,6 +2,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -65,14 +66,30 @@ const certFiles = isWindows ? null : ensureCert(ip);
 const desktopHost = isWindows ? ip : "localhost";
 const desktop = `https://${desktopHost}:${PORT}/?k=${key}`;
 const phone = `https://${ip}:${PORT}/phone`;
+let frontendLink = "";
+if (process.env.SCAN_FRONTEND_URL) {
+  try {
+    const frontend = new URL(process.env.SCAN_FRONTEND_URL);
+    if (frontend.protocol !== "https:") throw new Error("URL website harus HTTPS.");
+    frontend.searchParams.set("agent", `https://${ip}:${PORT}`);
+    frontend.searchParams.delete("k");
+    frontend.hash = new URLSearchParams({ k: key }).toString();
+    frontendLink = frontend.toString();
+  } catch (error) {
+    console.error(`SCAN_FRONTEND_URL tidak valid: ${error.message}`);
+    process.exit(1);
+  }
+}
 
 console.log("\n" + "=".repeat(64));
-console.log("Alamat web LAPTOP (buka di browser):\n\n   " + desktop + "\n");
+if (frontendLink) console.log("Alamat agent: https://" + ip + ":" + PORT);
+else console.log("Alamat web LAPTOP (buka di browser):\n\n   " + desktop + "\n");
 console.log("Sambungkan HP: di web laptop tekan Scan -> Buat kode, lalu ketik kode 6 digit di HP.");
 console.log("Halaman HP: " + phone + "   (QR-nya juga ada di web laptop)");
 if (lanList.length > 1) console.log("Alamat lain bila HP tidak bisa membuka: " + lanList.slice(1).map((x) => `https://${x}:${PORT}/phone`).join("  "));
 console.log("");
-console.log("Kunci laptop: " + key + "   (hanya diminta bila web laptop dibuka tanpa ?k=...)");
+if (frontendLink) console.log("Key unik tersimpan lokal dan akan dibawa langsung ke browser; tidak dicatat di log.");
+else console.log("Kunci laptop: " + key + "   (hanya diminta bila web laptop dibuka tanpa ?k=...)");
 console.log(isWindows
   ? "HTTPS dibuat oleh Next.js saat pertama kali berjalan; pada HP, lanjutkan melewati peringatan sertifikat lokal."
   : "Browser akan memperingatkan sertifikat (dibuat lokal): pilih Lanjutkan.");
@@ -86,5 +103,40 @@ const child = spawn(
   nextArgs,
   { stdio: "inherit", env: { ...process.env, SCAN_KEY: key } },
 );
-if (process.platform === "darwin" && !process.env.NO_OPEN) setTimeout(() => { try { spawn("open", [desktop], { stdio: "ignore", detached: true }).unref(); } catch {} }, 4000);
+function openUrl(url) {
+  const command = process.platform === "win32" ? "rundll32.exe" : "open";
+  const args = process.platform === "win32" ? ["url.dll,FileProtocolHandler", url] : [url];
+  try { spawn(command, args, { stdio: "ignore", detached: true }).unref(); } catch {}
+}
+
+function waitForAgent() {
+  return new Promise((resolve) => {
+    let attempts = 0;
+    const check = () => {
+      if (child.exitCode !== null || attempts++ >= 120) return resolve(false);
+      const req = https.request(`https://${ip}:${PORT}/api/action`, {
+        method: "POST",
+        rejectUnauthorized: false,
+        timeout: 1500,
+        headers: { "Content-Type": "application/json" },
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode === 401);
+      });
+      req.on("error", () => setTimeout(check, 500));
+      req.on("timeout", () => req.destroy());
+      req.end(JSON.stringify({ action: "state" }));
+    };
+    check();
+  });
+}
+
+if (frontendLink) {
+  void waitForAgent().then((ready) => {
+    if (ready) openUrl(frontendLink);
+    else console.error("Agent tidak siap; lihat pesan error di atas lalu jalankan ulang launcher.");
+  });
+} else if (process.platform === "darwin" && !process.env.NO_OPEN) {
+  setTimeout(() => openUrl(desktop), 4000);
+}
 child.on("exit", (c) => process.exit(c ?? 0));
