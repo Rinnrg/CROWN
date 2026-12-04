@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
