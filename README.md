@@ -94,6 +94,8 @@ Deploy repository ini ke Vercel seperti aplikasi Next.js biasa (build command `n
 
 ### Pasang agent di laptop yang memakai Excel
 
+Cara termudah adalah memasang agent otomatis satu kali menggunakan installer Mac/Windows di bawah. Langkah manual berikut hanya diperlukan bila Anda tidak memakai installer otomatis.
+
 1. Pastikan Node.js 20.9+, Microsoft Excel desktop, dan dependensi proyek tersedia di laptop. Jalankan `npm install`.
 2. Buat `.env.local` di folder proyek dan isi origin **production** website Vercel, persis sama dengan alamat browser:
 
@@ -106,15 +108,22 @@ Deploy repository ini ke Vercel seperti aplikasi Next.js biasa (build command `n
 4. Di website Vercel, isi alamat agent HTTPS yang dicetak terminal (contoh `https://192.168.1.25:3000`) dan kunci yang ditampilkan terminal / tersimpan di `.scan_key`, lalu tekan **Hubungkan**. Alamat dan kunci disimpan di browser laptop itu saja.
 5. Pertama kali, buka alamat HTTPS agent langsung pada setiap perangkat (laptop dan HP) dan lanjutkan peringatan sertifikat lokal agar browser menerima sertifikat agent. Setelah itu kembali ke website Vercel. PC dan HP harus terhubung ke jaringan yang sama; QR pairing akan membawa alamat agent ke HP.
 
-#### Menjalankan tanpa mengetik perintah di terminal (Windows)
+#### Agent otomatis saat login (Mac dan Windows)
 
-**Mac:** setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.command`. Masukkan alamat production Vercel saat diminta. Launcher memasang dependency bila diperlukan, menjalankan agent, lalu membuka Vercel dengan alamat agent dan key unik Mac ini. Terminal terbuka otomatis; tekan Ctrl+C di sana untuk menghentikan agent.
+Untuk menghindari menjalankan launcher setiap kali, pasang agent otomatis satu kali:
 
-**Windows:** setelah Node.js terpasang dan folder proyek tersedia, klik dua kali `Start-Scan-Indexing.vbs`. Pertama kali, launcher meminta alamat Vercel dan memasang dependency secara otomatis; berikutnya launcher menjalankan agent secara tersembunyi, membuat key unik yang tersimpan di `.scan_key`, lalu membuka website Vercel dengan alamat agent dan key. Gunakan `Stop-Scan-Indexing.vbs` untuk menghentikan agent. Log startup tersedia di `data/agent.log`.
+- **Mac:** klik dua kali `Install-Scan-Indexing.command`, masukkan origin Vercel, lalu biarkan setup selesai. Ini mendaftarkan LaunchAgent untuk pengguna Mac saat ini.
+- **Windows:** klik dua kali `Install-Scan-Indexing.vbs`, masukkan origin Vercel, lalu biarkan setup selesai. Ini mendaftarkan task tersembunyi saat pengguna Windows saat ini login.
+
+Setelah pemasangan, agent berjalan di latar belakang setiap kali Anda login dan membuka Vercel dengan alamat agent serta key laptop tersebut. Biarkan folder proyek tetap di lokasi pemasangan; bila dipindah atau Node.js diperbarui, jalankan installer lagi. Log tersedia di `data/agent.log`.
+
+Untuk menghapus mulai otomatis, jalankan `Uninstall-Scan-Indexing.command` (Mac) atau `Uninstall-Scan-Indexing.vbs` (Windows). Uninstaller menghentikan agent otomatis, tetapi tidak menghapus `.scan_key`, workbook, atau isi `data/`.
+
+Jika tidak ingin agent berjalan otomatis, launcher manual tetap tersedia: `Start-Scan-Indexing.command` (Mac) atau `Start-Scan-Indexing.vbs` (Windows). Pada Windows, `Stop-Scan-Indexing.vbs` menghentikan launcher manual.
 
 Pada kedua sistem, key dibawa dalam fragmen URL (tidak dikirim ke Vercel) dan dihapus dari address bar setelah disimpan lokal di browser. Jangan salin file `.scan_key` ke laptop lain jika tiap laptop perlu key berbeda. Membuka link Vercel saja tidak menjalankan agent; agent harus aktif selama Excel dipakai.
 
-Launcher ini menggantikan kebutuhan mengetik `npm run dev`, tetapi agent tetap berjalan di laptop sepanjang Excel digunakan. Node.js, Excel desktop, jaringan yang mengizinkan koneksi LAN, serta persetujuan sertifikat lokal tetap diperlukan.
+Installer menggantikan kebutuhan menjalankan `npm run dev` atau launcher secara manual setiap sesi, tetapi agent tetap berjalan di laptop sepanjang Excel digunakan. Node.js, Excel desktop, jaringan yang mengizinkan koneksi LAN, serta persetujuan sertifikat lokal tetap diperlukan.
 
 Setiap laptop punya agent, workbook, dan daftar pairing sendiri. Perlu jalankan agent di laptop pemilik workbook yang ingin dipakai. Browser modern dapat meminta izin akses jaringan lokal saat website Vercel berkomunikasi dengan agent.
 

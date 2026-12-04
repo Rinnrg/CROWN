@@ -214,7 +214,7 @@ export default function Desktop() {
       {(remoteSite || agentUrlSaved) && (
         <div className="card">
           <h2>Hubungkan Excel di laptop ini</h2>
-          <div className="small mut">Jalankan agent di laptop yang Excel-nya akan dipakai. Klik dua kali <code>Start-Scan-Indexing.command</code> (Mac) atau <code>Start-Scan-Indexing.vbs</code> (Windows) agar alamat dan key terisi otomatis. Membuka website Vercel saja tidak menjalankan agent.</div>
+          <div className="small mut">Pertama kali, klik dua kali <code>Install-Scan-Indexing.command</code> (Mac) atau <code>Install-Scan-Indexing.vbs</code> (Windows) di laptop Excel untuk mengatur agent otomatis. Setelah itu agent aktif saat login dan Vercel terbuka dengan key laptop ini. Membuka website Vercel saja tidak menjalankan agent.</div>
           <div className="row" style={{ marginTop: 8 }}>
             <input className="grow" value={agentUrlIn} onChange={(e) => setAgentUrlIn(e.target.value)} placeholder="https://192.168.1.25:3000" autoCapitalize="off" autoCorrect="off" />
             <input className="grow" type="password" value={agentKeyIn} onChange={(e) => setAgentKeyIn(e.target.value)} placeholder="Kunci agent (.scan_key)" autoCapitalize="off" autoCorrect="off" />
@@ -227,7 +227,7 @@ export default function Desktop() {
       {remoteSite && !agentUrlSaved && (
         <div className="card">
           <b>Agent lokal belum tersambung.</b>
-          <div className="small mut">QR dan kode pairing dibuat oleh agent di laptop Excel, jadi belum bisa muncul sampai agent berjalan dan berhasil dihubungkan. Jalankan launcher Mac/Windows di laptop Excel; membuka website Vercel saja tidak cukup.</div>
+          <div className="small mut">QR dan kode pairing dibuat oleh agent di laptop Excel, jadi belum bisa muncul sampai agent berjalan dan berhasil dihubungkan. Pasang agent otomatis di laptop Excel; jika agent sudah dipasang, pastikan laptop sudah login dan agent masih berjalan.</div>
         </div>
       )}
 
