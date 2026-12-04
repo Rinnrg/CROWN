@@ -81,6 +81,8 @@ if "return version" in script: print("16.89.1"); sys.exit(0)
 if "calculation as text" in script: print(st["calc"]); sys.exit(0)
 if LBL=="list":
     print("".join(n+SEP for n in st["workbooks"])); sys.exit(0)
+if LBL=="separator":
+    print(";"); sys.exit(0)
 if LBL=="open":
     name=os.path.basename(argv[0])
     if st.get("noopen"): save(); print("ok"); sys.exit(0)   # dialog macet: file tidak pernah terbuka

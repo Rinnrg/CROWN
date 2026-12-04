@@ -83,12 +83,16 @@ on run argv
 	set sheetName to item 2 of argv
 	set theExpr to item 3 of argv
 	tell application "Microsoft Excel"
-		set theSheet to worksheet sheetName of workbook bookName
-		set r to evaluate theSheet name theExpr
+		set theBook to workbook bookName
+		set theSheet to worksheet sheetName of theBook
+		set r to evaluate name theExpr
 	end tell
 	return r as text
 end run
 `;
+
+const AS_SEPARATOR = String.raw`-- as:separator
+tell application "Microsoft Excel" to get international data type list separator`;
 
 const AS_FORMULA = String.raw`-- as:formula
 on run argv
@@ -356,12 +360,19 @@ export class MacExcelBackend implements Backend {
   /** Cari CIF dengan rumus Excel yang sama seperti kolom I/M (VLOOKUP ke CIF & CIF B). */
   async lookupCif(cif: string): Promise<CifLookup | null> {
     if (!/^\d{3}-\d{6}$/.test(cif)) return null;
-    const q = `"${cif}"`;
-    const f =
-      `=IF(ISNUMBER(MATCH(${q},CIF!$A:$A,0)),"1","0")&"|"&` +
-      `IFERROR(VLOOKUP(${q},CIF!$A:$B,2,FALSE()),IFERROR(VLOOKUP(${q},'CIF B'!$A:$B,2,FALSE()),""))`;
     try {
-      const out = await this.osa(AS_EVAL, [this.wbName, this.sheet, f.slice(1)]);
+      const separator = await this.osa(AS_SEPARATOR);
+      if (separator !== "," && separator !== ";") return null;
+      const book = this.wbName.replace(/'/g, "''");
+      const q = `"${cif}"`;
+      const cifRange = `'[${book}]CIF'!$A:$A`;
+      const cifLookup = `'[${book}]CIF'!$A:$B`;
+      const cifBLookup = `'[${book}]CIF B'!$A:$B`;
+      const expression =
+        `IF(ISNUMBER(MATCH(${q}${separator}${cifRange}${separator}0))${separator}"1"${separator}"0")&"|"&` +
+        `IFERROR(VLOOKUP(${q}${separator}${cifLookup}${separator}2${separator}FALSE())${separator}` +
+        `IFERROR(VLOOKUP(${q}${separator}${cifBLookup}${separator}2${separator}FALSE())${separator}""))`;
+      const out = await this.osa(AS_EVAL, [this.wbName, this.sheet, expression]);
       if (!out.includes("|")) return null;
       const i = out.indexOf("|");
       const name = out.slice(i + 1).trim();
