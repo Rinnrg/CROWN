@@ -133,13 +133,13 @@ export default function Phone() {
   // ---------------- WIZARD ----------------
   const scanStep = w.input === "scan";
   const numeric = w.step === "boxLama" || w.step === "folder" || w.step === "cif";
-  const onVal = (v: string) => setVal(w.mask === "cif" ? maskCif(v) : w.mask === "date" ? maskDate(v) : v);
+  const onVal = (v: string) => setVal(w.step === "name" ? v.toUpperCase() : w.mask === "cif" ? maskCif(v) : w.mask === "date" ? maskDate(v) : v);
   const pct = w.total ? Math.min(100, (100 * w.stepNo) / w.total) : 8;
 
   const manualBox = (okLabel = "OK") => (
     <div style={{ marginTop: 10 }}>
       <input className="big" autoFocus value={val} onChange={(e) => onVal(e.target.value)} inputMode={numeric || w.mask === "date" ? "numeric" : "text"}
-        placeholder={w.mask === "cif" ? "018-110973" : w.mask === "date" ? "dd/mm/yyyy" : "ketik di sini"} autoCapitalize="off" autoCorrect="off" autoComplete="off"
+        placeholder={w.mask === "cif" ? "018-110973" : w.mask === "date" ? "dd/mm/yyyy" : "ketik di sini"} autoCapitalize={w.step === "name" ? "characters" : "off"} autoCorrect="off" autoComplete="off"
         onKeyDown={(e) => { if (e.key === "Enter" && val.trim()) void submit(val); }} />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn grow" disabled={busy || !val.trim()} onClick={() => void submit(val)}>{okLabel}</button>
@@ -269,7 +269,7 @@ export default function Phone() {
                 onPick={(v, c) => {
                   // barcode = pasti, langsung dikirim; hasil teks (OCR) diisikan ke kolom agar bisa diperiksa/diperbaiki dulu
                   if (c.source === "barcode") void submit(v);
-                  else { setVal(v); setManual(true); }
+                  else { onVal(v); setManual(true); }
                 }}
               />
             </div>
