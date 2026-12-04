@@ -19,6 +19,7 @@ export default function Phone() {
   const [pairErr, setPairErr] = useState("");
   const [pairing, setPairing] = useState(false);
   const lastId = useRef(0), lastSent = useRef(""), busyRef = useRef(false);
+  const statePollGeneration = useRef(0);
 
   const apply = useCallback((s: AppState, sound = true) => {
     setSt(s); setErr("");
@@ -33,6 +34,7 @@ export default function Phone() {
 
   const act = useCallback(async (body: Record<string, unknown>) => {
     if (busyRef.current) return;
+    statePollGeneration.current += 1;
     busyRef.current = true; setBusy(true); setNotice(null);
     try { apply(await post({ ...body, client: "phone", since: lastId.current })); }
     catch (e) { if (e instanceof AuthError) setNeedPair(true); else { setErr((e as Error).message); beep(false); } }
@@ -47,13 +49,22 @@ export default function Phone() {
     const authed = () => !!getToken();
     const tick = async () => {
       if (busyRef.current || !authed()) return;
-      try { apply(await post({ action: "state", client: "phone", since: lastId.current }), false); setNeedPair(false); }
-      catch (e) { if (e instanceof AuthError) { setNeedPair(true); setSt(null); } else setErr((e as Error).message); }
+      const generation = ++statePollGeneration.current;
+      try {
+        const state = await post({ action: "state", client: "phone", since: lastId.current });
+        if (generation !== statePollGeneration.current || busyRef.current) return;
+        apply(state, false);
+        setNeedPair(false);
+      }
+      catch (e) {
+        if (generation !== statePollGeneration.current || busyRef.current) return;
+        if (e instanceof AuthError) { setNeedPair(true); setSt(null); } else setErr((e as Error).message);
+      }
     };
     // Tanpa token HP dan tanpa kunci laptop -> langsung layar input kode
     if (authed()) void tick(); else setNeedPair(true);
     const id = setInterval(tick, 4000);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); statePollGeneration.current += 1; };
   }, [apply]);
 
   const w = st?.wizard;
