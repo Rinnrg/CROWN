@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { Session } from "../src/lib/session";
+import { defaultFormula } from "../src/lib/memory";
 
 const STATE = process.env.FAKE_XL_STATE!;
 const xl = (patch: Record<string, unknown> = {}) => {
@@ -48,6 +49,7 @@ async function main() {
 
   // 5) wizard lewat Session -> tertulis ke "Excel"
   const A = (a: string, b: Record<string, unknown> = {}) => s.act(a, { client: "phone", ...b });
+  await A("operator", { text: "Petugas Test" });
   await A("wiz_start");
   for (const v of ["00571772", "1", "A-0012", "B-0034", "018110973"]) st = await A("wiz_input", { value: v });
   assert.equal(st.wizard.step, "name"); assert.equal(st.wizard.suggestion, "MR FAHRUROZI MOHAMMAD");
@@ -73,8 +75,16 @@ async function main() {
   // 6) tabel dibaca dari "Excel"
   const rows = await s.run(() => s.tableRows());
   assert.equal(rows.length, 1);
-  assert.deepEqual([rows[0].row, rows[0].folder, rows[0].box, rows[0].cif, rows[0].nama, rows[0].tanggal, rows[0].oriCopy, rows[0].label],
-    [5, "0002000001", "A-0012", "018-110973", "MR FAHRUROZI MOHAMMAD", "15/03/2024", "Original", "Label A"]);
+  assert.deepEqual([rows[0].row, rows[0].operator, rows[0].folder, rows[0].box, rows[0].cif, rows[0].nama, rows[0].tanggal, rows[0].oriCopy, rows[0].label],
+    [5, "Petugas Test", "0002000001", "A-0012", "018-110973", "MR FAHRUROZI MOHAMMAD", "15/03/2024", "Original", "Label A"]);
+  const externalEdit = xl();
+  delete externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells.C5;
+  fs.writeFileSync(STATE, JSON.stringify(externalEdit));
+  assert.equal((await s.run(() => s.tableRows())).length, 1, "cached table stays unchanged without forced refresh");
+  assert.equal((await s.run(() => s.tableRows(true))).length, 0, "forced refresh observes external Excel deletion");
+  externalEdit.workbooks[s.backend.name].sheets["Data Entry"].cells.C5 = "0002000001";
+  fs.writeFileSync(STATE, JSON.stringify(externalEdit));
+  assert.equal((await s.run(() => s.tableRows(true))).length, 1, "forced refresh observes external Excel restoration");
 
   // 7) siklus kedua: CIF tidak ada, Tidak ada (NA / -), undo mengembalikan rumus
   await A("wiz_start"); await A("wiz_reuse"); await A("wiz_reuse"); await A("wiz_reuse"); await A("wiz_reuse");
@@ -93,13 +103,21 @@ async function main() {
   // 8) simpan
   await A("save"); assert.ok(JSON.parse(fs.readFileSync(STATE, "utf8")).saves >= 1);
 
-  // 9) file bernama sama sudah terbuka -> pesan jelas, tidak crash
+  // 9) hapus satu baris: input dikosongkan dan seluruh rumus template dipulihkan
+  await s.run(() => s.deleteRow(5));
+  const deleted = await s.backend.getRow(5);
+  for (const column of "ACDFJ") assert.ok(deleted[column] === null || deleted[column] === "", `${column}5 harus kosong`);
+  const restored = await s.backend.rowFormulas(5);
+  for (const column of "EGHILM") assert.equal(restored[column], defaultFormula(column, 5), `rumus ${column}5 dipulihkan`);
+  assert.equal((await s.run(() => s.tableRows())).length, 0);
+
+  // 10) file bernama sama sudah terbuka -> pesan jelas, tidak crash
   xl();
   await s.run(async () => { try { await s.receiveUpload("Indexing HSBC.xlsb", stream(file), true); } catch (e) { s.say("err", (e as Error).message); } });
   // (nama berkas upload memakai cap waktu, jadi tidak bentrok) -> tetap terhubung
   assert.equal((await s.state(0)).connected, true);
 
-  // 10) izin Automation ditolak -> pesan petunjuk (muncul saat Excel benar-benar diakses)
+  // 11) izin Automation ditolak -> pesan petunjuk (muncul saat Excel benar-benar diakses)
   xl({ deny: true });
   st = await A("save");
   assert.ok(st.msgs.some((m) => m.level === "err" && /Automation/.test(m.msg)), "pesan izin: " + st.msgs.map((m) => m.msg).join("|"));
@@ -107,7 +125,7 @@ async function main() {
   assert.ok(checks.some((c) => c.status === "fail" && /Izin/.test(c.label) && /Automation/.test(c.fix ?? "")));
   xl({ deny: false });
 
-  // 11) Excel ditutup -> diagnosa memberi petunjuk
+  // 12) Excel ditutup -> diagnosa memberi petunjuk
   xl({ running: false });
   checks = await s.run(() => s.diagnose());
   assert.equal(checks[0].status, "fail"); assert.match(checks[0].fix ?? "", /Buka aplikasi Microsoft Excel/);

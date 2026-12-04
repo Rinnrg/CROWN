@@ -78,6 +78,7 @@ async function main() {
   assert.ok(w.last!.warnings.some((m) => /Box Baru B belum diisi/.test(m)));
 
   // ===== 4. duplikat: ditolak, lalu dipaksa; undo mengembalikan RUMUS PERSIS seperti semula =====
+  await xl.setFormula("C7", ""); // baris kosong di tengah tidak boleh dipakai untuk input terbaru
   w.start(); await I("00571772"); await I("1"); await I("A-1"); await I("B-1"); await I("018-110973"); await I("MR FAHRUROZI MOHAMMAD"); await I("010120");
   await I("0002000001");
   assert.ok(w.confirm?.msg.includes("sudah ada di baris 6")); assert.equal(w.step, "folder");

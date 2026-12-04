@@ -27,8 +27,10 @@ export function defaultFormula(col: string, r: number): string {
       return `=IF(H${r}="", "", IFERROR(VLOOKUP(H${r}, CIF!$A:$B, 2, FALSE()), IFERROR(VLOOKUP(H${r}, 'CIF B'!$A:$B, 2, FALSE()), IF(${IND(r)}, "ISI MANUAL", "KOLOM D KOSONG"))))`;
     case "L":
       return `=IF(F${r}="", "", IF(${IND(r)}, "Original", ""))`;
+    case "M":
+      return `=IF(F${r}="", "", IF(F${r}=43, "Label D", IF(AND(F${r}>=26, F${r}<=42), "Label C", IF(OR(AND(F${r}>=11, F${r}<=14), F${r}=16, AND(F${r}>=20, F${r}<=21), AND(F${r}>=24, F${r}<=25)), "Label B", IF(OR(AND(F${r}>=1, F${r}<=10), F${r}=15, AND(F${r}>=17, F${r}<=19), AND(F${r}>=22, F${r}<=23)), IF(OR(H${r}="", I${r}="ISI MANUAL", I${r}="KOLOM D KOSONG", NOT(ISFORMULA(I${r}))), "Label B", IF(ISNUMBER(MATCH(H${r}, CIF!$A:$A, 0)), "Label A", "Label B")), "Kategori Tidak Valid"))))))`;
     default:
-      return `=M_FORMULA_${r}`; // kolom M tidak pernah diubah
+      return "";
   }
 }
 
@@ -108,6 +110,11 @@ export class MemoryBackend implements Backend {
   }
   async rowFormulas(row: number) {
     return Object.fromEntries(await Promise.all("ABCDEFGHIJKLM".split("").map(async (col) => [col, await this.formula(`${col}${row}`)])));
+  }
+  async formulaRows(r1: number, r2: number) {
+    return Promise.all(Array.from({ length: Math.max(0, r2 - r1 + 1) }, (_, index) =>
+      Promise.all("ABCDEFGHIJKLM".split("").map((col) => this.formula(`${col}${r1 + index}`))),
+    ));
   }
   async formula(a: string) {
     const col = a[0];

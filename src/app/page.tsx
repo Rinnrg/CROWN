@@ -39,7 +39,9 @@ export default function Desktop() {
   const [agentUrlSaved, setAgentUrlSaved] = useState("");
   const [remoteSite, setRemoteSite] = useState(false);
   const [newRow, setNewRow] = useState<number | null>(null);
+  const [deletingRow, setDeletingRow] = useState<number | null>(null);
   const version = useRef(-1), lastId = useRef(0), prevTop = useRef<number | null>(null);
+  const lastTableRefresh = useRef(0);
   const [log, setLog] = useState<Msg[]>([]);
 
   const loadTable = useCallback(async () => {
@@ -59,7 +61,10 @@ export default function Desktop() {
       setSt(s); setErr(""); setNeedKey(false);
       if (s.msgs.length) setLog((o) => mergeLogs(o, s.msgs));
       lastId.current = s.lastId;
-      if (s.connected && s.dataVersion !== version.current) await loadTable();
+      if (s.connected && (s.dataVersion !== version.current || Date.now() - lastTableRefresh.current >= 5000)) {
+        lastTableRefresh.current = Date.now();
+        await loadTable();
+      }
     } catch (e) {
       const m = (e as Error).message;
       setErr(m);
@@ -101,6 +106,19 @@ export default function Desktop() {
       void poll();
     } catch (e) {
       setErr((e as Error).message);
+    }
+  }
+
+  async function deleteLine(row: number) {
+    if (!window.confirm(`Baris ${row} akan dikosongkan dan rumus Excel dipulihkan. Baris lain tidak bergeser. Lanjutkan?`)) return;
+    setDeletingRow(row);
+    try {
+      await post({ action: "delete_row", row });
+      await poll();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setDeletingRow(null);
     }
   }
 
@@ -325,15 +343,16 @@ export default function Desktop() {
             <h2>Data Excel (Data Entry) <span className="small mut">· diperbarui otomatis</span></h2>
             <div className="tablewrap">
               <table>
-                <thead><tr>{["Nama Petugas", "No", "No. Folder", "Box Lama", "Box A/B", "Kat.", "CIF / Detail 2", "Nama / Unit", "Tanggal / Periode", "Ori/Copy", "Label"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <thead><tr>{["Nama Petugas", "No", "No. Folder", "Box Lama", "Box A/B", "Kat.", "CIF / Detail 2", "Nama / Unit", "Tanggal / Periode", "Ori/Copy", "Label", "Aksi"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.row} className={r.row === newRow ? "new" : ""}>
-                      <td>{st!.operator || "—"}</td><td>{r.no}</td><td>{r.folder}</td><td>{r.boxLama}</td><td>{r.box}</td><td>{r.kategori}</td>
+                      <td>{r.operator || "—"}</td><td>{r.no}</td><td>{r.folder}</td><td>{r.boxLama}</td><td>{r.box}</td><td>{r.kategori}</td>
                       <td>{r.cif}</td><td>{r.nama}</td><td>{r.tanggal}</td><td>{r.oriCopy}</td><td>{r.label}</td>
+                      <td><button className="btn red" disabled={deletingRow !== null} onClick={() => void deleteLine(r.row)}>{deletingRow === r.row ? "Menghapus…" : "Hapus"}</button></td>
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={11} className="mut">Belum ada baris terisi. Tekan Scan untuk mulai.</td></tr>}
+                  {!rows.length && <tr><td colSpan={12} className="mut">Belum ada baris terisi. Tekan Scan untuk mulai.</td></tr>}
                 </tbody>
               </table>
             </div>

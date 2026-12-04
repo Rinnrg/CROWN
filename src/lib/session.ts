@@ -3,7 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { loadConfig, UPLOAD_DIR, type ScanConfig } from "./config";
-import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type Level } from "./engine";
+import { defaultCategories, norm, serialToText, type Backend, type CategoryInfo, type CellWrite, type Level } from "./engine";
 import { ExcelBusy, MacExcelBackend } from "./excel-mac";
 import { WindowsExcelBackend } from "./excel-windows";
 import { MemoryBackend } from "./memory";
@@ -19,6 +19,7 @@ export interface Msg {
 
 export interface TableRow {
   row: number;
+  operator: string;
   no: string;
   folder: string;
   boxLama: string;
@@ -29,6 +30,29 @@ export interface TableRow {
   tanggal: string;
   oriCopy: string;
   label: string;
+}
+
+const COLUMNS = "ABCDEFGHIJKLM";
+const INPUT_COLUMNS = ["A", "C", "D", "F", "J"] as const;
+const FORMULA_COLUMNS = ["E", "G", "H", "I", "L", "M"] as const;
+
+function shiftFormulaRows(formula: string, offset: number) {
+  return formula.split(/("(?:[^"]|"")*")/g).map((part, index) => {
+    if (index % 2) return part;
+    return part.replace(/(^|[^A-Z0-9_])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Z0-9_])/gi,
+      (_match, prefix: string, colAbs: string, col: string, rowAbs: string, row: string) =>
+        `${prefix}${colAbs}${col}${rowAbs ? `$${row}` : Number(row) + offset}`,
+    );
+  }).join("");
+}
+
+function isFormulaTemplate(row: string[]) {
+  const formula = (column: string) => String(row[COLUMNS.indexOf(column)] ?? "");
+  const e = formula("E"), g = formula("G"), h = formula("H"), i = formula("I"), l = formula("L"), m = formula("M");
+  return e.includes('"Cek Nomor Box A"') && e.includes('"Cek Nomor Box B"') &&
+    g.startsWith("=") && h.includes('"INDIVIDUAL"') &&
+    i.includes('"ISI MANUAL"') && i.includes('"KOLOM D KOSONG"') &&
+    l.includes('"Original"') && m.startsWith("=");
 }
 
 export class Session {
@@ -188,10 +212,50 @@ export class Session {
     this.say("ok", "Workbook disimpan.");
   }
 
+  async deleteRow(row: number) {
+    if (!this.backend.connected) throw new Error("Belum terhubung ke workbook Excel.");
+    const start = this.cfg.startRow;
+    const last = await this.backend.lastRow();
+    if (!Number.isSafeInteger(row) || row < start || row > last) {
+      throw new Error(`Baris harus berada di antara ${start} dan ${last}.`);
+    }
+
+    const current = await this.backend.getRow(row);
+    const folder = norm(current.C);
+    if (!folder) throw new Error(`Baris ${row} tidak berisi No. Folder; tidak ada data untuk dihapus.`);
+
+    const formulas = await this.backend.formulaRows(start, last);
+    const templateIndex = formulas.findIndex(isFormulaTemplate);
+    if (templateIndex < 0) {
+      throw new Error("Tidak menemukan baris template dengan rumus standar. Tidak ada data yang diubah.");
+    }
+
+    const templateRow = start + templateIndex;
+    const template = formulas[templateIndex];
+    const writes: CellWrite[] = INPUT_COLUMNS.map((column) => ({
+      addr: `${column}${row}`,
+      mode: "formula",
+      value: "",
+    }));
+    for (const column of FORMULA_COLUMNS) {
+      const formula = String(template[COLUMNS.indexOf(column)] ?? "");
+      writes.push({
+        addr: `${column}${row}`,
+        mode: "formula",
+        value: shiftFormulaRows(formula, row - templateRow),
+      });
+    }
+
+    await this.backend.writeBatch(writes);
+    await this.backend.recalc(row);
+    this.bump();
+    this.say("info", `Baris ${row} (folder ${folder}) dikosongkan dan rumus dipulihkan.`);
+  }
+
   // ---------- data tabel (untuk layar komputer & riwayat box) ----------
-  async tableRows(): Promise<TableRow[]> {
+  async tableRows(forceRefresh = false): Promise<TableRow[]> {
     if (!this.backend.connected) return [];
-    if (this.cache && this.cache.v === this.dataVersion) return this.cache.rows;
+    if (!forceRefresh && this.cache && this.cache.v === this.dataVersion) return this.cache.rows;
     const xl = this.backend;
     const start = this.cfg.startRow;
     const colC = (await xl.colValues("C", start, await xl.lastRow())).map(norm);
@@ -207,6 +271,7 @@ export class Session {
         const j = r[9];
         rows.push({
           row: start + i,
+          operator: norm(r[0]),
           no: norm(r[1]),
           folder: norm(r[2]),
           boxLama: norm(r[3]),

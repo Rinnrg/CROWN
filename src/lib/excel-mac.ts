@@ -406,6 +406,12 @@ export class MacExcelBackend implements Backend {
     const vals = (out.split(RSEP).find(Boolean) ?? "").split(SEP).slice(0, -1).map(dec);
     return Object.fromEntries("ABCDEFGHIJKLM".split("").map((c, i) => [c, String(vals[i] ?? "")]));
   }
+  async formulaRows(r1: number, r2: number) {
+    const out = await this.osa(AS_FORMULAS, this.a(`A${r1}:M${r2}`));
+    return out.split(RSEP).filter(Boolean).map((line) =>
+      line.split(SEP).slice(0, -1).map((value) => String(dec(value) ?? "")),
+    );
+  }
   async formula(addr: string) {
     return this.osa(AS_FORMULA, this.a(addr));
   }

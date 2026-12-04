@@ -42,8 +42,21 @@ export async function POST(req: Request) {
     return corsJson(req, { ok: true, paired: 0 }, { headers: NO_STORE });
   }
   if (action === "diagnose") return corsJson(req, { checks: await s.run(() => s.diagnose()) }, { headers: NO_STORE });
+  if (action === "delete_row") {
+    const row = body.row;
+    if (typeof row !== "number" || !Number.isSafeInteger(row)) {
+      return corsJson(req, { error: "Nomor baris tidak valid." }, { status: 400, headers: NO_STORE });
+    }
+    try {
+      await s.run(() => s.deleteRow(row));
+      return corsJson(req, { ok: true }, { headers: NO_STORE });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Gagal menghapus data.";
+      return corsJson(req, { error: message }, { status: 400, headers: NO_STORE });
+    }
+  }
   if (action === "table") {
-    const rows = await s.run(() => s.tableRows().catch(() => []));
+    const rows = await s.run(() => s.tableRows(true).catch(() => []));
     return corsJson(req, { rows: rows.slice(0, 300), total: rows.length, version: s.dataVersion }, { headers: NO_STORE });
   }
   return corsJson(req, await s.act(action, body), { headers: NO_STORE });

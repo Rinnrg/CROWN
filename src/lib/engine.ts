@@ -46,6 +46,7 @@ export interface Backend {
   readRows(r1: number, r2: number): Promise<Cell[][]>;
   getRow(row: number): Promise<Record<string, Cell>>;
   rowFormulas(row: number): Promise<Record<string, string>>;
+  formulaRows(r1: number, r2: number): Promise<string[][]>;
   formula(addr: string): Promise<string>;
   setFormula(addr: string, f: string): Promise<void>;
   set(addr: string, value: string | number, text?: TextMode): Promise<void>;

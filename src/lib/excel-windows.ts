@@ -168,6 +168,12 @@ export class WindowsExcelBackend implements Backend {
     return Object.fromEntries([...COLUMNS].map((column, index) => [column, String(first[index] ?? "")]));
   }
 
+  async formulaRows(r1: number, r2: number) {
+    const values = await this.call<unknown>("formulas", { address: `A${r1}:M${r2}` });
+    const rows = Array.isArray(values) && Array.isArray(values[0]) ? values : Array.isArray(values) ? [values] : [];
+    return rows.map((row) => Array.isArray(row) ? row.map((value) => String(value ?? "")) : []);
+  }
+
   async formula(address: string) {
     return this.call<string>("formula", { address });
   }

@@ -321,8 +321,10 @@ export class Wizard {
       this.confirm = { msg: `Folder ${folder} sudah ada di baris ${start + dup}. Tetap tambahkan baris baru?`, step: "folder" };
       return this.say("warn", this.confirm.msg);
     }
-    const idx = vals.indexOf("");
-    if (idx < 0) return this.say("err", `Semua baris sampai ${last} sudah terisi. Seret rumus ke bawah dulu, lalu scan ulang.`);
+    let lastFilled = -1;
+    vals.forEach((value, index) => { if (value) lastFilled = index; });
+    const idx = lastFilled + 1;
+    if (idx >= vals.length) return this.say("err", `Semua baris sampai ${last} sudah terisi. Seret rumus ke bawah dulu, lalu scan ulang.`);
     const row = start + idx;
 
     const originals = await xl.rowFormulas(row);

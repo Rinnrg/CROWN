@@ -32,6 +32,7 @@ def default_formula(col,r):
     if col=="H": return f'=IF(F{r}="", "", IF(OR(AND(F{r}>=11, F{r}<=14), F{r}=16, AND(F{r}>=20, F{r}<=21), AND(F{r}>=24, F{r}<=25), AND(F{r}>=26, F{r}<=31), AND(F{r}>=33, F{r}<=42), F{r}=43), IF(D{r}="", "KOLOM D BELUM TERISI", D{r}), "INDIVIDUAL"))'
     if col=="I": return f'=IF(H{r}="", "", IFERROR(VLOOKUP(H{r}, CIF!$A:$B, 2, FALSE()), IFERROR(VLOOKUP(H{r}, \'CIF B\'!$A:$B, 2, FALSE()), IF({IND(r)}, "ISI MANUAL", "KOLOM D KOSONG"))))'
     if col=="L": return f'=IF(F{r}="", "", IF({IND(r)}, "Original", ""))'
+    if col=="M": return f'=IF(F{r}="", "", IF(F{r}=43, "Label D", IF(AND(F{r}>=26, F{r}<=42), "Label C", IF(OR(AND(F{r}>=11, F{r}<=14), F{r}=16, AND(F{r}>=20, F{r}<=21), AND(F{r}>=24, F{r}<=25)), "Label B", IF(OR(AND(F{r}>=1, F{r}<=10), F{r}=15, AND(F{r}>=17, F{r}<=19), AND(F{r}>=22, F{r}<=23)), IF(OR(H{r}="", I{r}="ISI MANUAL", I{r}="KOLOM D KOSONG", NOT(ISFORMULA(I{r}))), "Label B", IF(ISNUMBER(MATCH(H{r}, CIF!$A:$A, 0)), "Label A", "Label B")), "Kategori Tidak Valid"))))))'
     return f'=M_FORMULA_{r}'
 LIT=r'"((?:[^"]|"")*)"'
 unq=lambda x: x.replace('""','"')
